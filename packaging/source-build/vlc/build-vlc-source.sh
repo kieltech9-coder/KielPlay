@@ -44,6 +44,7 @@ image_digests="$(docker image inspect --format '{{json .RepoDigests}}' "$build_i
 } > "$output_dir/VLC-BUILD-PROVENANCE.txt"
 
 docker run --rm \
+    --user 0:0 \
     --volume "$source_dir:/work/vlc" \
     --volume "$output_dir:/out" \
     --env JOBS=2 \
