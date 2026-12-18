@@ -5,7 +5,7 @@ The manual `Build VLC source runtime` workflow checks out VLC revision
 Windows x64 release runtime from source in VideoLAN's tagged build image.
 Breakpad crash reporting is disabled.
 
-The workflow artifact retains the extracted runtime, VLC source snapshot,
+The workflow artifact retains the staged runtime, VLC source snapshot,
 contrib source archives fetched by the build, their SHA-256 manifest, generated
 build configuration, compiler/container records, and candidate notice files.
 The notice collector scans the contrib archives fetched in this build. Its

@@ -38,9 +38,10 @@ image_digests="$(docker image inspect --format '{{json .RepoDigests}}' "$build_i
     printf 'Build image: %s\n' "$build_image"
     printf 'Build image ID: %s\n' "$image_id"
     printf 'Build image repo digests: %s\n' "$image_digests"
-    printf 'Build command: ./extras/package/win32/build.sh -r -l -i u -a x86_64\n'
+    printf 'Build commands: ./extras/package/win32/build.sh -r -l -a x86_64; make -C win64 package-win-common\n'
     printf 'Build jobs: 2\n'
     printf 'Breakpad crash reporting: disabled\n'
+    printf 'NPAPI/ActiveX browser plugins: excluded from the app runtime\n'
 } > "$output_dir/VLC-BUILD-PROVENANCE.txt"
 
 docker run --rm \
@@ -67,25 +68,23 @@ docker run --rm \
             > /out/VLC-COMPILER-TARGET.txt
         dpkg-query -W | sort > /out/VLC-TOOLCHAIN-PACKAGES.tsv
 
-        ./extras/package/win32/build.sh -r -l -i u -a x86_64
+        ./extras/package/win32/build.sh -r -l -a x86_64
+        make -C win64 package-win-common \
+            > /out/VLC-PACKAGING.txt
         make -C contrib/contrib-win64 list \
             > /out/VLC-CONTRIB-PACKAGE-LIST.txt
 
-        archive="$(find win64 -maxdepth 1 -type f -name "vlc-*-release.7z" -print -quit)"
-        test -n "$archive"
-        test -s "$archive"
-        sha256sum "$archive" > /out/VLC-RELEASE-ARCHIVE-SHA256.txt
-
-        mkdir -p /out/vlc-runtime-extract /out/vlc-runtime
-        7z x -y "-o/out/vlc-runtime-extract" "/work/vlc/$archive" \
-            > /out/VLC-RUNTIME-EXTRACT.txt
-        libvlc="$(find /out/vlc-runtime-extract -type f -name libvlc.dll -print -quit)"
-        test -n "$libvlc"
-        runtime_dir="${libvlc%/libvlc.dll}"
+        runtime_dir="$(find win64 -maxdepth 1 -type d -name "vlc-*" -print -quit)"
+        test -n "$runtime_dir"
+        test -s "$runtime_dir/libvlc.dll"
         test -s "$runtime_dir/libvlccore.dll"
         test -s "$runtime_dir/COPYING.txt"
         test -d "$runtime_dir/plugins"
+        test ! -e "$runtime_dir/axvlc.dll"
+        test ! -e "$runtime_dir/npvlc.dll"
+        mkdir -p /out/vlc-runtime
         cp -a "$runtime_dir/." /out/vlc-runtime/
+        rm -rf /out/vlc-runtime/sdk
     '
 
 tarball_dir="$source_dir/contrib/tarballs"
