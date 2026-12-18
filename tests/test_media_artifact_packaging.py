@@ -1,0 +1,190 @@
+import hashlib
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PREPARE_SCRIPT = ROOT / "packaging" / "prepare_media_artifact.py"
+VERIFY_SCRIPT = ROOT / "packaging" / "verify_msix_media.py"
+
+
+def write_build_manifest(root: Path) -> None:
+    files = sorted(
+        path
+        for path in root.rglob("*")
+        if path.is_file() and path.name != "SHA256SUMS"
+    )
+    lines = [
+        f"{hashlib.sha256(path.read_bytes()).hexdigest()}  "
+        f"./{path.relative_to(root).as_posix()}"
+        for path in files
+    ]
+    (root / "SHA256SUMS").write_text(
+        "\n".join(lines) + "\n",
+        encoding="utf-8",
+    )
+
+
+class MediaArtifactPackagingTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.ffmpeg_artifact = (
+            self.root / "ffmpeg-artifact" / "artifacts" / "ffmpeg-output"
+        )
+        ffmpeg_bin = self.ffmpeg_artifact / "bin"
+        ffmpeg_bin.mkdir(parents=True)
+        (ffmpeg_bin / "ffmpeg.exe").write_bytes(b"ffmpeg")
+        (ffmpeg_bin / "ffprobe.exe").write_bytes(b"ffprobe")
+        (ffmpeg_bin / "avcodec.dll").write_bytes(b"codec")
+        (ffmpeg_bin / "unneeded.txt").write_text("not packaged", encoding="utf-8")
+        (self.ffmpeg_artifact / "LICENSE.txt").write_text(
+            "FFmpeg license",
+            encoding="utf-8",
+        )
+        write_build_manifest(self.ffmpeg_artifact)
+
+        self.vlc_artifact = self.root / "vlc-artifact"
+        self.vlc_source_runtime = self.vlc_artifact / "vlc-runtime"
+        plugin_dir = self.vlc_source_runtime / "plugins" / "audio"
+        plugin_dir.mkdir(parents=True)
+        (self.vlc_source_runtime / "libvlc.dll").write_bytes(b"libvlc")
+        (self.vlc_source_runtime / "libvlccore.dll").write_bytes(b"libvlccore")
+        (self.vlc_source_runtime / "COPYING.txt").write_text(
+            "VLC license",
+            encoding="utf-8",
+        )
+        (plugin_dir / "audio.dll").write_bytes(b"audio")
+        write_build_manifest(self.vlc_artifact)
+
+        self.ffmpeg_runtime = self.root / "staged-ffmpeg"
+        self.vlc_runtime = self.root / "staged-vlc"
+        self._run(
+            sys.executable,
+            "-B",
+            str(PREPARE_SCRIPT),
+            "--component",
+            "ffmpeg",
+            "--artifact-root",
+            str(self.ffmpeg_artifact.parents[1]),
+            "--output-dir",
+            str(self.ffmpeg_runtime),
+        )
+        self._run(
+            sys.executable,
+            "-B",
+            str(PREPARE_SCRIPT),
+            "--component",
+            "vlc",
+            "--artifact-root",
+            str(self.vlc_artifact),
+            "--output-dir",
+            str(self.vlc_runtime),
+        )
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def _run(self, *command: str, expected: int = 0) -> subprocess.CompletedProcess:
+        result = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(
+            result.returncode,
+            expected,
+            msg=f"Command failed: {command}\n{result.stdout}\n{result.stderr}",
+        )
+        return result
+
+    def _make_msix(self, path: Path, changed_vlc_plugin: bool = False) -> None:
+        with zipfile.ZipFile(path, "w") as archive:
+            for file in (self.ffmpeg_runtime / "bin").iterdir():
+                if file.is_file():
+                    archive.write(file, file.name)
+            for file in self.vlc_runtime.rglob("*"):
+                if file.is_file():
+                    data = file.read_bytes()
+                    if changed_vlc_plugin and file.name == "audio.dll":
+                        data = b"changed"
+                    archive.writestr(
+                        f"vlc/{file.relative_to(self.vlc_runtime).as_posix()}",
+                        data,
+                    )
+
+    def test_build_inputs_are_staged_and_hash_verified_in_msix(self) -> None:
+        staged_bin = self.ffmpeg_runtime / "bin"
+        self.assertEqual(
+            {path.name for path in staged_bin.iterdir()},
+            {"ffmpeg.exe", "ffprobe.exe", "avcodec.dll"},
+        )
+        self.assertTrue((self.ffmpeg_runtime / "LICENSE.txt").is_file())
+
+        msix = self.root / "candidate.msix"
+        self._make_msix(msix)
+        evidence = self.root / "verification.txt"
+        self._run(
+            sys.executable,
+            "-B",
+            str(VERIFY_SCRIPT),
+            "--msix",
+            str(msix),
+            "--ffmpeg-bin",
+            str(staged_bin),
+            "--vlc-runtime",
+            str(self.vlc_runtime),
+            "--output",
+            str(evidence),
+            "--ffmpeg-run-id",
+            "101",
+            "--vlc-run-id",
+            "202",
+        )
+        report = evidence.read_text(encoding="utf-8")
+        self.assertIn("FFmpeg runtime files hash-verified: 3", report)
+        self.assertIn("VLC runtime files hash-verified: 4", report)
+
+    def test_staging_rejects_build_manifest_mismatch(self) -> None:
+        (self.ffmpeg_artifact / "bin" / "ffmpeg.exe").write_bytes(b"tampered")
+        output = self.root / "rejected-ffmpeg"
+        result = self._run(
+            sys.executable,
+            "-B",
+            str(PREPARE_SCRIPT),
+            "--component",
+            "ffmpeg",
+            "--artifact-root",
+            str(self.ffmpeg_artifact.parents[1]),
+            "--output-dir",
+            str(output),
+            expected=1,
+        )
+        self.assertIn("Build checksum mismatch", result.stderr)
+
+    def test_msix_verification_rejects_changed_vlc_runtime_file(self) -> None:
+        msix = self.root / "tampered.msix"
+        self._make_msix(msix, changed_vlc_plugin=True)
+        result = self._run(
+            sys.executable,
+            "-B",
+            str(VERIFY_SCRIPT),
+            "--msix",
+            str(msix),
+            "--ffmpeg-bin",
+            str(self.ffmpeg_runtime / "bin"),
+            "--vlc-runtime",
+            str(self.vlc_runtime),
+            "--output",
+            str(self.root / "rejected.txt"),
+            "--ffmpeg-run-id",
+            "101",
+            "--vlc-run-id",
+            "202",
+            expected=1,
+        )
+        self.assertIn("VLC file hash mismatch", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

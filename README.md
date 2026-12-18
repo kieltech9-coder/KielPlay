@@ -146,3 +146,10 @@ systems, verify the runtime and audio/download behavior, publish KielPlay's
 source and the corresponding GPL-covered component sources/build materials,
 and complete the Store privacy, listing, and policy declarations. The build
 script copies license notices but does not publish those source materials.
+
+The manual `Build validation MSIX from source runs` workflow downloads the
+successful FFmpeg and VLC source-build artifacts on GitHub-hosted runners,
+validates their build manifests, builds an unsigned validation MSIX on Windows,
+and verifies the packaged FFmpeg/VLC file hashes against those exact inputs.
+It uploads a validation-only artifact; it does not publish a Store package or
+complete the still-pending corresponding-source offer and VLC notice review.
