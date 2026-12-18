@@ -11,6 +11,7 @@ RUN --mount=src=ct-ng-config,dst=/.config \
     ./configure --enable-local && \
     make -j2 && \
     cp /.config .config && \
+    mkdir -p /root/src && \
     ./ct-ng build && \
     git archive --format=tar HEAD | gzip -n > /opt/ct-ng-source.tar.gz && \
     test -n "$(find /root/src -type f -print -quit)" && \
