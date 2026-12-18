@@ -55,7 +55,9 @@ def main() -> None:
     notices_dir.mkdir(parents=True, exist_ok=True)
 
     archives = sorted(
-        path for path in tarballs_dir.rglob("*") if path.is_file()
+        path
+        for path in tarballs_dir.rglob("*")
+        if path.is_file() and path.name != ".gitignore"
     )
     if not archives:
         raise FileNotFoundError(f"No contrib inputs found in {tarballs_dir}")
