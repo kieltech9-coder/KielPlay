@@ -1,0 +1,247 @@
+<!-- Copyright (C) 2026 KielTech; SPDX-License-Identifier: GPL-2.0-or-later -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KielPlay YouTube Player</title>
+  <style>
+    html, body, #player {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #09090b;
+    }
+
+    #player {
+      position: relative;
+    }
+
+    #player iframe {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      transform: translate(-50%, -50%);
+      transform-origin: center;
+      z-index: 0;
+    }
+
+    #status {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      color: #f4f4f5;
+      background: #09090b;
+      font: 16px "Segoe UI", sans-serif;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="player"></div>
+  <div id="status"></div>
+  <script>
+    const videoId = new URLSearchParams(location.search).get("v");
+    const playerElement = document.getElementById("player");
+    const status = document.getElementById("status");
+    const fillSourceAspect = 4 / 3; // The shown source is 4:3; the IFrame API exposes no dimensions.
+    const webview = window.chrome && window.chrome.webview;
+    let player;
+    let ready = false;
+    let initializationFailed = false;
+    let fillCropEnabled = true;
+
+    function send(message) {
+      if (webview) {
+        webview.postMessage(message);
+      }
+    }
+
+    function showError(message, code) {
+      if (initializationFailed && !ready) {
+        return;
+      }
+      initializationFailed = true;
+      status.textContent = message;
+      status.style.display = "flex";
+      send({ type: "error", message, code });
+    }
+
+    window.addEventListener("error", (event) => {
+      if (!ready && !initializationFailed) {
+        showError(
+          event.message
+            ? `The embedded player failed to initialize: ${event.message}`
+            : "The embedded player failed to initialize.",
+        );
+      }
+    });
+
+    window.addEventListener("unhandledrejection", () => {
+      if (!ready && !initializationFailed) {
+        showError("The embedded player failed during startup.");
+      }
+    });
+
+    function updateTime() {
+      if (!ready || !player) {
+        return;
+      }
+      send({
+        type: "time",
+        currentTime: player.getCurrentTime() || 0,
+        duration: player.getDuration() || 0,
+      });
+    }
+
+    function applyFillCrop(enabled) {
+      fillCropEnabled = enabled;
+      if (!player || !ready) {
+        return;
+      }
+
+      const iframe = player.getIframe();
+      const width = playerElement.clientWidth;
+      const height = playerElement.clientHeight;
+      if (!width || !height) {
+        return;
+      }
+
+      const viewportAspect = width / height;
+      const scale = enabled
+        ? Math.max(
+          viewportAspect / fillSourceAspect,
+          fillSourceAspect / viewportAspect,
+          1,
+        )
+        : 1;
+      iframe.style.transform =
+        `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+    }
+
+    window.addEventListener("resize", () => applyFillCrop(fillCropEnabled));
+
+    if (!/^[A-Za-z0-9_-]{11}$/.test(videoId || "")) {
+      showError("This YouTube video ID is invalid.");
+    } else {
+      window.onYouTubeIframeAPIReady = function () {
+        try {
+          player = new YT.Player("player", {
+            videoId,
+            playerVars: {
+              autoplay: 1,
+              controls: 0,
+              enablejsapi: 1,
+              fs: 1,
+              origin: location.origin,
+              playsinline: 1,
+              rel: 0,
+            },
+            events: {
+              onReady(event) {
+                ready = true;
+                initializationFailed = false;
+                status.style.display = "none";
+                applyFillCrop(fillCropEnabled);
+                send({ type: "ready" });
+                event.target.playVideo();
+                updateTime();
+                window.setInterval(updateTime, 500);
+              },
+              onStateChange(event) {
+                send({ type: "state", state: event.data });
+                updateTime();
+              },
+              onError(event) {
+                showError(
+                  `YouTube can't play this video (error ${event.data}).`,
+                  event.data,
+                );
+              },
+            },
+          });
+        } catch (_error) {
+          showError("YouTube's embedded player couldn't initialize.");
+        }
+      };
+
+      if (webview) {
+        webview.addEventListener("message", (event) => {
+          if (!ready || !player || !event.data) {
+            return;
+          }
+          const command = event.data;
+          if (command.action === "zoom" && typeof command.enabled === "boolean") {
+            applyFillCrop(command.enabled);
+          } else if (command.action === "toggle") {
+            const state = player.getPlayerState();
+            if (state === YT.PlayerState.PLAYING
+                || state === YT.PlayerState.BUFFERING) {
+              player.pauseVideo();
+            } else {
+              player.playVideo();
+            }
+          } else if (command.action === "surface_toggle") {
+            const state = player.getPlayerState();
+            const playing = state === YT.PlayerState.PLAYING
+              || state === YT.PlayerState.BUFFERING;
+            if (playing) {
+              player.pauseVideo();
+            } else {
+              player.playVideo();
+            }
+            send({
+              type: "gesture",
+              action: "playback",
+              playing: !playing,
+            });
+          } else if (command.action === "play") {
+            player.playVideo();
+          } else if (command.action === "pause") {
+            player.pauseVideo();
+          } else if (command.action === "seek"
+              && Number.isFinite(command.seconds)) {
+            player.seekTo(Math.max(0, command.seconds), true);
+          } else if (command.action === "volume"
+              && Number.isFinite(command.value)) {
+            const volume = Math.max(
+              0,
+              Math.min(100, Math.round(command.value)),
+            );
+            if (volume === 0) {
+              player.mute();
+            } else {
+              player.unMute();
+              player.setVolume(volume);
+            }
+          }
+        });
+      } else {
+        showError("KielPlay's embedded player communication is unavailable.");
+      }
+
+      const apiScript = document.createElement("script");
+      apiScript.src = "https://www.youtube.com/iframe_api";
+      apiScript.onerror = () => showError(
+        "YouTube couldn't load. Check your internet connection and try again.",
+      );
+      document.head.appendChild(apiScript);
+      window.setTimeout(() => {
+        if (!ready && !initializationFailed) {
+          showError(
+            "YouTube's embedded player didn't respond. Check your connection and try again.",
+          );
+        }
+      }, 15000);
+    }
+  </script>
+</body>
+</html>

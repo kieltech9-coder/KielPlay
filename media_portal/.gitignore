@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.wrangler/
+.wrangler/
+.dev.vars
+.env.local
+.env.server
+.firebaserc
+*service-account*.json
+*firebase-adminsdk*.json
+coverage/

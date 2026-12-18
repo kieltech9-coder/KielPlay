@@ -1,0 +1,40 @@
+KielPlay 1.0.0.0 - Corresponding Source Offer
+
+DRAFT ONLY - Not a complete or published source offer. Do not distribute this
+notice with a binary until the public URL is live, every corresponding-source
+component is present, and the source bundle has been checked against the exact
+binary being distributed.
+
+The corresponding source for the KielPlay application is provided at:
+[PUBLIC, VERSIONED SOURCE URL - TO BE CREATED IN THE KIELPLAY GITHUB REPOSITORY]
+
+Source archive: KielPlay-source-1.0.0.0.zip
+SHA-256: [REPLACE WITH THE CHECKSUM OF THE FINAL, COMPLETE PUBLIC ARCHIVE]
+
+The URL must provide a complete, machine-readable copy of the exact KielPlay
+source snapshot and the scripts needed to build and install KielPlay. Keep the
+source and URL available for at least three years after the last distribution
+of the binary to which this offer applies.
+
+Publisher: KielTech
+Publisher contact: Onyekwere Ezekiel
+Email: kieltech75@gmail.com
+
+Scope limitation: the local review candidate now includes KielPlay's source,
+all 93 FFmpeg recipe-pinned source snapshots, the 90 selected VLC Windows
+contrib-plan inputs, four additional exact-commit VLC contrib snapshots,
+eight supplemental VLC contrib-cache tarballs, and an over-inclusive VLC
+source notice corpus. Seven supplemental tarballs match recipe SHA-512
+entries; AOM and x264 lack recipe checksums. A successful same-day FFmpeg CI
+run for the exact archived build recipe and win64/gpl-shared variant has been
+identified, but its historical logs and build artifacts are unavailable for
+direct source-input or output-hash verification. The local FFmpeg maps now
+cover all 51 enabled adapters and classify the 93 pins, but 11 pins remain
+usage-uncertain and submodule inputs are not fully reconciled. All 364
+packaged VLC plugin DLLs now map to Automake targets and source declarations;
+their contrib links and applicable notices remain candidate-only because
+historical release link records are unavailable. The x264 fetch has no
+recipe checksum and cannot be matched to the historical release bytes. The
+candidate is not a complete source offer. Do not use this draft with a binary
+until those requirements are resolved, the archive is published at the
+versioned URL above, and its contents are verified against that exact MSIX.

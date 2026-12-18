@@ -1,0 +1,28 @@
+{
+  "name": "kielplay-community-portal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "api:dev": "node --env-file-if-exists=.env.server --watch --import tsx src/server/index.ts",
+    "api:start": "node --env-file-if-exists=.env.server --import tsx src/server/index.ts",
+    "start": "node --import tsx src/server/index.ts",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "deploy:web": "npm run build && firebase deploy --only hosting"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "firebase": "^12.0.0",
+    "firebase-admin": "^13.0.0",
+    "megajs": "^1.3.10"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0",
+    "vitest": "^3.2.0",
+    "tsx": "^4.20.0"
+  }
+}

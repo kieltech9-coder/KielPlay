@@ -1,0 +1,34 @@
+name = "kielplay-youtube-search"
+main = "src/index.js"
+compatibility_date = "2026-12-08"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kielplay-youtube"
+database_id = "c4957573-66c7-48ba-a176-aa19760e6b05"
+migrations_dir = "migrations"
+
+[[ratelimits]]
+name = "YOUTUBE_SEARCH_RATE_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
+[[ratelimits]]
+name = "KINOCHECK_RATE_LIMITER"
+namespace_id = "1002"
+
+  [ratelimits.simple]
+  limit = 30
+  period = 60
+
+[[ratelimits]]
+name = "PIXABAY_RATE_LIMITER"
+namespace_id = "1003"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60

@@ -1,0 +1,59 @@
+name: Build FFmpeg source runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ffmpeg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out KielPlay
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build FFmpeg and retain corresponding materials
+        shell: bash
+        run: |
+          set -euxo pipefail
+          recipe="$GITHUB_WORKSPACE/packaging/source-build/ffmpeg-builds"
+          output="$GITHUB_WORKSPACE/artifacts/ffmpeg-output"
+          mkdir -p "$output"
+          exec > >(tee -a "$GITHUB_WORKSPACE/artifacts/ffmpeg-build.log") 2>&1
+          find "$recipe" -type f -name '*.sh' -exec chmod +x {} +
+          cd "$recipe"
+          export REGISTRY_OVERRIDE=localhost/kielplay-source
+          export FFBUILD_OUTPUT_DIR="$output"
+          export FFMPEG_REPO=https://github.com/FFmpeg/FFmpeg.git
+          export GIT_BRANCH=master
+          ./makeimage.sh win64 gpl-shared
+          ./build.sh win64 gpl-shared
+          test -s "$output/bin/ffmpeg.exe"
+          test -s "$output/bin/ffprobe.exe"
+          test -s "$output/build-materials/ffmpeg-source.tar.gz"
+          test -s "$output/build-materials/crosstool-ng-source.tar.gz"
+          test -s "$output/build-materials/crosstool-ng-inputs.tar.gz"
+          test -s "$output/LICENSE.txt"
+          (
+            cd "$output"
+            find . -type f ! -name SHA256SUMS -print0 |
+              sort -z | xargs -0 sha256sum > SHA256SUMS
+          )
+
+      - name: Upload FFmpeg runtime, recipe inputs, and build materials
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-source-build-${{ github.run_id }}
+          path: |
+            artifacts/ffmpeg-build.log
+            artifacts/ffmpeg-output/**
+            packaging/source-build/ffmpeg-builds/**
+          if-no-files-found: warn
+          retention-days: 14
+          include-hidden-files: true
