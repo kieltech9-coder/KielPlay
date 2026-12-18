@@ -11,6 +11,7 @@ NOTICE_NAME = re.compile(
     r"^(?:LICENSE|LICENCE|COPYING|NOTICE|COPYRIGHT|PATENTS)(?:$|[._ -].*)",
     re.IGNORECASE,
 )
+ARCHIVE_SUFFIXES = (".tar.gz", ".tar.bz2", ".tar.xz", ".tgz", ".zip")
 
 
 def safe_member_path(name: str) -> Path | None:
@@ -54,13 +55,17 @@ def main() -> None:
     notices_dir = output_dir / "files"
     notices_dir.mkdir(parents=True, exist_ok=True)
 
-    archives = sorted(
+    inputs = sorted(path for path in tarballs_dir.rglob("*") if path.is_file())
+    archives = [
         path
-        for path in tarballs_dir.rglob("*")
-        if path.is_file() and path.name != ".gitignore"
-    )
+        for path in inputs
+        if path.name.lower().endswith(ARCHIVE_SUFFIXES)
+    ]
     if not archives:
-        raise FileNotFoundError(f"No contrib inputs found in {tarballs_dir}")
+        raise FileNotFoundError(
+            f"No supported contrib source archives found in {tarballs_dir}"
+        )
+    skipped_inputs = len(inputs) - len(archives)
 
     index_path = output_dir / "VLC-CONTRIB-NOTICE-CANDIDATES.csv"
     notice_count = 0
@@ -119,6 +124,7 @@ def main() -> None:
         "Candidate notice files extracted from the contrib source archives "
         "fetched by this VLC build.\n"
         f"Scanned source archives: {len(archives)}\n"
+        f"Skipped loose contrib inputs: {skipped_inputs}\n"
         f"Collected files: {notice_count}\n"
         "This set is intentionally inclusive. Confirm the built runtime's "
         "module and dependency closure before treating it as the final "
@@ -127,6 +133,7 @@ def main() -> None:
     )
     print(
         f"Scanned {len(archives)} source archives; "
+        f"skipped {skipped_inputs} loose inputs; "
         f"collected {notice_count} candidate notice files."
     )
 
