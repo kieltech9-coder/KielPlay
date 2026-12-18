@@ -7,7 +7,7 @@ RUN sed -i \
     -e 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.edge.kernel.org/ubuntu/|g' \
     -e 's|http://security.ubuntu.com/ubuntu/|http://mirrors.edge.kernel.org/ubuntu/|g' \
     /etc/apt/sources.list.d/ubuntu.sources
-RUN --network=host \
+RUN \
     --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     apt-get -o APT::Update::Error-Mode=any -o Acquire::http::Timeout=600 -o Acquire::Retries=8 -y update && \
