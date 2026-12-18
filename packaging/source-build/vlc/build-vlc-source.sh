@@ -42,6 +42,7 @@ image_digests="$(docker image inspect --format '{{json .RepoDigests}}' "$build_i
     printf 'Build jobs: 2\n'
     printf 'Breakpad crash reporting: disabled\n'
     printf 'NPAPI/ActiveX browser plugins: excluded from the app runtime\n'
+    printf 'Host collection permissions: a+rX on contrib/contrib-win64 and win64\n'
 } > "$output_dir/VLC-BUILD-PROVENANCE.txt"
 
 docker run --rm \
@@ -86,6 +87,7 @@ docker run --rm \
         mkdir -p /out/vlc-runtime
         cp -a "$runtime_dir/." /out/vlc-runtime/
         rm -rf /out/vlc-runtime/sdk
+        chmod -R a+rX /work/vlc/contrib/contrib-win64 /work/vlc/win64
     '
 
 tarball_dir="$source_dir/contrib/tarballs"

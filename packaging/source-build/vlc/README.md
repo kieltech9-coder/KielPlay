@@ -7,6 +7,8 @@ Breakpad crash reporting is disabled.
 The build sets release compiler/configuration flags without selecting VLC's
 release-installer target, then stages the app runtime with `package-win-common`.
 NPAPI and ActiveX browser plugins are not part of the KielPlay runtime.
+Before the container exits, its generated build trees are made readable to the
+host runner so source inputs and generated configuration can be collected.
 
 The workflow artifact retains the staged runtime, VLC source snapshot,
 contrib source archives fetched by the build, their SHA-256 manifest, generated
