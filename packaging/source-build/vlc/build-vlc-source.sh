@@ -38,7 +38,7 @@ image_digests="$(docker image inspect --format '{{json .RepoDigests}}' "$build_i
     printf 'Build image: %s\n' "$build_image"
     printf 'Build image ID: %s\n' "$image_id"
     printf 'Build image repo digests: %s\n' "$image_digests"
-    printf 'Build commands: ./extras/package/win32/build.sh -r -l -a x86_64; make -C win64 package-win-common\n'
+    printf 'Build commands: RELEASE=yes ./extras/package/win32/build.sh -l -a x86_64 -o /work/vlc/win64/_win32; make -C win64 package-win-common\n'
     printf 'Build jobs: 2\n'
     printf 'Breakpad crash reporting: disabled\n'
     printf 'NPAPI/ActiveX browser plugins: excluded from the app runtime\n'
@@ -68,7 +68,8 @@ docker run --rm \
             > /out/VLC-COMPILER-TARGET.txt
         dpkg-query -W | sort > /out/VLC-TOOLCHAIN-PACKAGES.tsv
 
-        ./extras/package/win32/build.sh -r -l -a x86_64
+        RELEASE=yes ./extras/package/win32/build.sh \
+            -l -a x86_64 -o /work/vlc/win64/_win32
         make -C win64 package-win-common \
             > /out/VLC-PACKAGING.txt
         make -C contrib/contrib-win64 list \

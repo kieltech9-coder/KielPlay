@@ -4,6 +4,9 @@ The manual `Build VLC source runtime` workflow checks out VLC revision
 `c650ce1a4e352cc04192229a8878b8b6c312527d` (tag `3.0.17.4`) and builds its
 Windows x64 release runtime from source in VideoLAN's tagged build image.
 Breakpad crash reporting is disabled.
+The build sets release compiler/configuration flags without selecting VLC's
+release-installer target, then stages the app runtime with `package-win-common`.
+NPAPI and ActiveX browser plugins are not part of the KielPlay runtime.
 
 The workflow artifact retains the staged runtime, VLC source snapshot,
 contrib source archives fetched by the build, their SHA-256 manifest, generated
