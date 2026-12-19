@@ -1,0 +1,242 @@
+import hashlib
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSEMBLE_SCRIPT = ROOT / "packaging" / "assemble_source_bundle_candidate.py"
+COMMIT = "a" * 40
+FFMPEG_REVISION = "b" * 40
+VLC_REVISION = "c" * 40
+
+
+def write_build_manifest(root: Path) -> None:
+    files = sorted(
+        path
+        for path in root.rglob("*")
+        if path.is_file() and path.name != "SHA256SUMS"
+    )
+    lines = [
+        f"{hashlib.sha256(path.read_bytes()).hexdigest()}  "
+        f"./{path.relative_to(root).as_posix()}"
+        for path in files
+    ]
+    (root / "SHA256SUMS").write_text(
+        "\n".join(lines) + "\n",
+        encoding="utf-8",
+    )
+
+
+class SourceBundleCandidateTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.ffmpeg = self.root / "ffmpeg-artifact"
+        recipe = self.ffmpeg / "packaging" / "source-build" / "ffmpeg-builds"
+        (recipe / ".cache" / "downloads").mkdir(parents=True)
+        (recipe / "scripts.d").mkdir()
+        (recipe / "RECIPE_REVISION").write_text(FFMPEG_REVISION, encoding="utf-8")
+        (recipe / "FFMPEG_REVISION").write_text("d" * 40, encoding="utf-8")
+        (recipe / "scripts.d" / "build.sh").write_text(
+            "build recipe", encoding="utf-8"
+        )
+        source_bytes = b"exact source input"
+        (recipe / ".cache" / "downloads" / f"10-test_{'e' * 64}.tar.xz").write_bytes(
+            source_bytes
+        )
+        (recipe / ".cache" / "downloads" / "10-test.tar.xz").write_bytes(
+            source_bytes
+        )
+
+        ffmpeg_output = self.ffmpeg / "artifacts" / "ffmpeg-output"
+        ffmpeg_bin = ffmpeg_output / "bin"
+        ffmpeg_bin.mkdir(parents=True)
+        for filename, contents in (
+            ("ffmpeg.exe", b"ffmpeg"),
+            ("ffprobe.exe", b"ffprobe"),
+            ("avcodec.dll", b"codec"),
+        ):
+            (ffmpeg_bin / filename).write_bytes(contents)
+        (ffmpeg_output / "LICENSE.txt").write_text("FFmpeg license", encoding="utf-8")
+        materials = ffmpeg_output / "build-materials"
+        config = materials / "ffmpeg-config"
+        config.mkdir(parents=True)
+        for filename in (
+            "ffmpeg-source.tar.gz",
+            "crosstool-ng-source.tar.gz",
+            "crosstool-ng-inputs.tar.gz",
+        ):
+            (materials / filename).write_bytes(filename.encode())
+        for filename in (
+            "build-environment-packages.txt",
+            "build-environment-versions.txt",
+        ):
+            (materials / filename).write_text(filename, encoding="utf-8")
+        (config / "config.log").write_text("configure output", encoding="utf-8")
+        (self.ffmpeg / "artifacts" / "ffmpeg-build.log").write_text(
+            "build log", encoding="utf-8"
+        )
+        write_build_manifest(ffmpeg_output)
+
+        self.vlc = self.root / "vlc-artifact" / "artifacts" / "vlc-build-output"
+        runtime = self.vlc / "vlc-runtime"
+        plugin = runtime / "plugins" / "audio"
+        plugin.mkdir(parents=True)
+        (runtime / "libvlc.dll").write_bytes(b"libvlc")
+        (runtime / "libvlccore.dll").write_bytes(b"libvlccore")
+        (runtime / "COPYING.txt").write_text("VLC license", encoding="utf-8")
+        (plugin / "audio.dll").write_bytes(b"audio")
+        (self.vlc / f"vlc-source-{VLC_REVISION}.tar.gz").write_bytes(b"VLC source")
+        (self.vlc / "VLC-BUILD-PROVENANCE.txt").write_text("build", encoding="utf-8")
+        (self.vlc / "VLC-COMPILER-TARGET.txt").write_text("target", encoding="utf-8")
+        (self.vlc / "VLC-CONTRIB-INPUT-SHA256SUMS").write_text("hashes", encoding="utf-8")
+        (self.vlc / "VLC-CONTRIB-PACKAGE-LIST.txt").write_text("packages", encoding="utf-8")
+        (self.vlc / "VLC-SOURCE-COMMIT.txt").write_text(
+            f"commit {VLC_REVISION}\n", encoding="utf-8"
+        )
+        (self.vlc / "VLC-SUBMODULES.txt").write_text("submodules", encoding="utf-8")
+        (self.vlc / "VLC-TOOLCHAIN-PACKAGES.tsv").write_text("packages", encoding="utf-8")
+        (self.vlc / "VLC-TOOLCHAIN.txt").write_text("toolchain", encoding="utf-8")
+        (self.vlc / "vlc-contrib-source-inputs.tar.gz").write_bytes(b"contrib sources")
+        (self.vlc / "vlc-generated-build-config.tar.gz").write_bytes(b"config")
+        notices = self.vlc / "vlc-contrib-notices"
+        (notices / "files").mkdir(parents=True)
+        (notices / "VLC-CONTRIB-NOTICE-CANDIDATES.csv").write_text(
+            "source_archive,sha256\n", encoding="utf-8"
+        )
+        (notices / "README.txt").write_text("candidate notices", encoding="utf-8")
+        write_build_manifest(self.vlc)
+
+        self.msix_artifact = self.root / "msix-artifact"
+        self.msix_artifact.mkdir()
+        self.msix = self.msix_artifact / "KielPlay-1.0.0.0-x64.msix"
+        self.msix.write_bytes(b"validation package")
+        msix_hash = hashlib.sha256(self.msix.read_bytes()).hexdigest()
+        (self.msix_artifact / "MSIX-RUNTIME-VERIFICATION.txt").write_text(
+            "Validation-only MSIX media runtime verification\n"
+            f"MSIX SHA-256: {msix_hash}\n"
+            "FFmpeg source workflow run: 101\n"
+            "VLC source workflow run: 202\n",
+            encoding="utf-8",
+        )
+        (self.msix_artifact / "VALIDATION-ONLY.txt").write_text(
+            "Validation candidate only", encoding="utf-8"
+        )
+
+        self.app_source = self.root / "kielplay-source.tar.gz"
+        source_root = self.root / "source-tree"
+        (source_root / "packaging").mkdir(parents=True)
+        (source_root / "packaging" / "THIRD_PARTY_NOTICES.txt").write_text(
+            "Notices are incomplete", encoding="utf-8"
+        )
+        (source_root / "packaging" / "SOURCE-OFFER-DRAFT.txt").write_text(
+            "Draft", encoding="utf-8"
+        )
+        with tarfile.open(self.app_source, "w:gz") as archive:
+            archive.add(source_root / "packaging" / "THIRD_PARTY_NOTICES.txt",
+                        arcname="packaging/THIRD_PARTY_NOTICES.txt")
+            archive.add(source_root / "packaging" / "SOURCE-OFFER-DRAFT.txt",
+                        arcname="packaging/SOURCE-OFFER-DRAFT.txt")
+        self.builder_sources = []
+        for name in ("ffmpeg-builder.tar.gz", "vlc-builder.tar.gz"):
+            archive = self.root / name
+            archive.write_bytes(b"builder source")
+            self.builder_sources.append(archive)
+        self.output = self.root / "output"
+        self.output.mkdir()
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def _run(self, *, ffmpeg_run_id: str = "101") -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(ASSEMBLE_SCRIPT),
+                "--ffmpeg-artifact-root",
+                str(self.ffmpeg),
+                "--vlc-artifact-root",
+                str(self.vlc.parent.parent),
+                "--msix-artifact-root",
+                str(self.msix_artifact),
+                "--app-source-archive",
+                str(self.app_source),
+                "--ffmpeg-builder-source-archive",
+                str(self.builder_sources[0]),
+                "--vlc-builder-source-archive",
+                str(self.builder_sources[1]),
+                "--output-zip",
+                str(self.output / "candidate.zip"),
+                "--ffmpeg-run-id",
+                ffmpeg_run_id,
+                "--vlc-run-id",
+                "202",
+                "--msix-run-id",
+                "303",
+                "--ffmpeg-builder-commit",
+                COMMIT,
+                "--vlc-builder-commit",
+                COMMIT,
+                "--app-source-commit",
+                COMMIT,
+                "--ffmpeg-artifact-digest",
+                "sha256:ffmpeg",
+                "--vlc-artifact-digest",
+                "sha256:vlc",
+                "--msix-artifact-digest",
+                "sha256:msix",
+            ],
+            capture_output=True,
+            text=True,
+        )
+
+    def test_candidate_contains_sources_and_exact_validation_evidence(self) -> None:
+        result = self._run()
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        candidate = self.output / "candidate.zip"
+        with zipfile.ZipFile(candidate) as archive:
+            names = set(archive.namelist())
+            root = "KielPlay-source-candidate-1.0.0.0/"
+            self.assertIn(root + "CANDIDATE-STATUS.txt", names)
+            self.assertIn(
+                root + "build-inputs/ffmpeg/download-cache/"
+                + f"10-test_{'e' * 64}.tar.xz",
+                names,
+            )
+            self.assertNotIn(
+                root + "build-inputs/ffmpeg/download-cache/10-test.tar.xz",
+                names,
+            )
+            cache_map = archive.read(
+                root + "build-inputs/ffmpeg/DOWNLOAD-CACHE-MAP.csv"
+            ).decode()
+            self.assertIn("duplicate-content", cache_map)
+            self.assertIn(
+                root + "build-inputs/vlc/vlc-contrib-notices/README.txt",
+                names,
+            )
+            self.assertIn(root + "source/THIRD_PARTY_NOTICES.txt", names)
+            self.assertNotIn(
+                root + "build-inputs/ffmpeg/build-materials/bin/ffmpeg.exe",
+                names,
+            )
+            status = archive.read(root + "CANDIDATE-STATUS.txt").decode()
+            self.assertIn("NOT A PUBLIC SOURCE OFFER", status)
+            self.assertIn("Validation MSIX SHA-256:", status)
+        self.assertTrue((self.output / "candidate.zip.sha256").is_file())
+
+    def test_rejects_mismatched_msix_source_run_identity(self) -> None:
+        result = self._run(ffmpeg_run_id="999")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("different FFmpeg run", result.stderr)
+        self.assertFalse((self.output / "candidate.zip").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

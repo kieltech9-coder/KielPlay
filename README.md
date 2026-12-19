@@ -153,3 +153,12 @@ validates their build manifests, builds an unsigned validation MSIX on Windows,
 and verifies the packaged FFmpeg/VLC file hashes against those exact inputs.
 It uploads a validation-only artifact; it does not publish a Store package or
 complete the still-pending corresponding-source offer and VLC notice review.
+
+The manual `Build corresponding-source candidate` workflow can then assemble a
+versioned source-bundle candidate on a GitHub-hosted runner from those exact
+source-build artifacts and the validation MSIX evidence. It verifies the
+recorded run IDs, source build manifests, and MSIX hash, and retains the
+FFmpeg/VLC source inputs and build records. The result is a temporary workflow
+artifact only; the workflow does not create a public release or a completed
+source offer. Applicable third-party notices and source closure still require
+review before any public distribution.
