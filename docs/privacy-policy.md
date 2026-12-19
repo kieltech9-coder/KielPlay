@@ -1,19 +1,20 @@
-# KielPlay Privacy Policy
+---
+layout: page
+title: KielPlay Privacy Policy
+permalink: /privacy-policy/
+---
 
-**Draft for review - not yet a published policy.** This draft describes the
-current KielPlay desktop application and the online services it actively uses,
-based on the source reviewed on December 19, 2026. KielTech must verify
-the statements, fill in the marked publisher details, and publish this policy
-at a stable public HTTPS URL before using it in a Microsoft Store listing.
-This draft is not legal advice.
+**Effective date: December 19, 2026**
 
-**Effective date:** [SET THE DATE THIS POLICY IS PUBLISHED]
+This policy describes how the current KielPlay Windows desktop application
+handles information. It is based on the application's behavior reviewed on
+December 19, 2026.
 
 ## Publisher and contact
 
 KielPlay is published by Onyekwere Ezekiel, operating as KielTech, in Nigeria.
 
-For privacy questions or requests, contact: kieltech75@gmail.com
+For privacy questions or requests, contact: kieltechsupport@gmail.com
 
 ## Information handled by KielPlay
 
@@ -82,8 +83,7 @@ Downloaded files can be deleted from their chosen folder. WebView2 site data
 and cookies are managed by the WebView2 profile and Windows application data.
 
 KielTech does not currently provide a KielPlay account portal or a server-side
-account for users to access or delete. For a privacy request concerning
-information that a KielPlay-operated service may control, contact the
+account for users to access or delete. For a privacy request, contact the
 publisher above and describe the relevant feature and approximate date.
 Third-party providers may need to handle requests about data they process
 under their own policies.
@@ -106,5 +106,5 @@ requirements still apply.
 ## Changes to this policy
 
 KielTech may update this policy when the application, its online services, or
-applicable requirements change. The published policy should show its effective
-date and identify material changes.
+applicable requirements change. Material changes will be reflected in an
+updated policy and effective date.

@@ -18,7 +18,7 @@ of the binary to which this offer applies.
 
 Publisher: Onyekwere Ezekiel, operating as KielTech
 Publisher country: Nigeria
-Privacy/source-offer contact: kieltech75@gmail.com
+Privacy/source-offer contact: kieltechsupport@gmail.com
 
 The validation build records currently identify FFmpeg source workflow run
 50206229654 (win64/gpl-shared), VLC source workflow run 50405661396, and

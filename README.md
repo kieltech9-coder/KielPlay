@@ -117,10 +117,12 @@ A draft source-offer template is in
 [packaging/SOURCE-OFFER-DRAFT.txt](./packaging/SOURCE-OFFER-DRAFT.txt). It is
 not ready to distribute until its URL identifies the exact published source
 and the corresponding source for bundled components is available.
-A draft privacy policy is in
-[PRIVACY-POLICY-DRAFT.md](./PRIVACY-POLICY-DRAFT.md). It contains publisher
-and age-group confirmation items and must be reviewed and published at a
-stable HTTPS URL before it is entered in the Store listing.
+The [KielPlay privacy policy](./docs/privacy-policy.md) is deployed to GitHub
+Pages by the `Publish privacy policy` workflow after Pages is enabled. Its
+intended public URL is
+https://kieltech9-coder.github.io/KielPlay/privacy-policy/. The first
+deployment requires GitHub Pages to be enabled with **GitHub Actions** as the
+deployment source in the repository settings.
 
 To build the x64 MSIX, use Windows with Python 3.12, the .NET 8 SDK, and the
 Windows SDK's `MakeAppx.exe`. Supply a complete VLC runtime directory, a
