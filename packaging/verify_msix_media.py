@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import sys
+from urllib.parse import unquote
 import zipfile
 from pathlib import Path
 
@@ -39,11 +40,16 @@ def verify_vlc(archive: zipfile.ZipFile, runtime: Path) -> int:
         for path in runtime_files(runtime)
         if path.name.lower() not in VLC_REMOVED_FILES
     }
-    packaged = {
-        name[len("vlc/") :]: name
-        for name in archive.namelist()
-        if name.startswith("vlc/") and not name.endswith("/")
-    }
+    packaged = {}
+    for name in archive.namelist():
+        if not name.startswith("vlc/") or name.endswith("/"):
+            continue
+        decoded_path = unquote(name[len("vlc/") :])
+        if decoded_path in packaged:
+            raise RuntimeError(
+                f"Multiple VLC MSIX entries decode to the same path: {decoded_path}"
+            )
+        packaged[decoded_path] = name
     if set(expected) != set(packaged):
         missing = sorted(set(expected) - set(packaged))
         unexpected = sorted(set(packaged) - set(expected))

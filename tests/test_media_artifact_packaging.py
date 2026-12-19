@@ -5,6 +5,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from urllib.parse import quote
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,6 +60,9 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             encoding="utf-8",
         )
         (plugin_dir / "audio.dll").write_bytes(b"audio")
+        localized_dir = self.vlc_source_runtime / "locale" / "ca@valencia" / "LC_MESSAGES"
+        localized_dir.mkdir(parents=True)
+        (localized_dir / "vlc.mo").write_bytes(b"localized catalog")
         write_build_manifest(self.vlc_artifact)
 
         self.ffmpeg_runtime = self.root / "staged-ffmpeg"
@@ -108,8 +112,9 @@ class MediaArtifactPackagingTests(unittest.TestCase):
                     data = file.read_bytes()
                     if changed_vlc_plugin and file.name == "audio.dll":
                         data = b"changed"
+                    relative = file.relative_to(self.vlc_runtime).as_posix()
                     archive.writestr(
-                        f"vlc/{file.relative_to(self.vlc_runtime).as_posix()}",
+                        f"vlc/{quote(relative, safe='/')}",
                         data,
                     )
 
@@ -143,7 +148,7 @@ class MediaArtifactPackagingTests(unittest.TestCase):
         )
         report = evidence.read_text(encoding="utf-8")
         self.assertIn("FFmpeg runtime files hash-verified: 3", report)
-        self.assertIn("VLC runtime files hash-verified: 4", report)
+        self.assertIn("VLC runtime files hash-verified: 5", report)
 
     def test_staging_rejects_build_manifest_mismatch(self) -> None:
         (self.ffmpeg_artifact / "bin" / "ffmpeg.exe").write_bytes(b"tampered")
