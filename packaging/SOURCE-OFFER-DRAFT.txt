@@ -27,11 +27,14 @@ was assembled from those runs and records the MSIX hash. It is not a public
 source offer or a submission package.
 
 The complete applicable third-party notice set and binary-to-source
-dependency closure have not yet been independently reviewed. A qualified
-review must confirm that the candidate contains all required corresponding
-source, build scripts, and applicable notices for the exact binary. The
-candidate must be regenerated if any of its inputs or notices change, checked
-against the exact final MSIX, and published at the versioned URL above. Keep
-that source and URL available for at least three years after the last
-distribution of the covered binary. Do not use this draft with a binary until
-all of those requirements have been completed.
+dependency closure have not yet been independently reviewed. Before
+publication, the publisher must verify that the candidate contains all
+required corresponding source, build scripts, and applicable notices for the
+exact binary. An independent specialist review may be useful, but this draft
+does not make it a prerequisite; it does not replace the publisher's
+responsibility to satisfy applicable license terms. The candidate must be
+regenerated if any of its inputs or notices change, checked against the exact
+final MSIX, and published at the versioned URL above. Keep that source and URL
+available for at least three years after the last distribution of the covered
+binary. Do not use this draft with a binary until all of those requirements
+have been completed.
