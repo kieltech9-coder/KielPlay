@@ -22,9 +22,9 @@ Privacy/source-offer contact: kieltechsupport@gmail.com
 
 The validation build records currently identify FFmpeg source workflow run
 50206229654 (win64/gpl-shared), VLC source workflow run 50405661396, and
-validation MSIX workflow run 50415173182. Candidate workflow run 50419780529
-assembled source and build materials from those runs and recorded the MSIX
-hash. This candidate is not a public source offer or a submission package.
+validation MSIX workflow run 50530600334. A corresponding-source candidate
+was assembled from those runs and records the MSIX hash. It is not a public
+source offer or a submission package.
 
 The complete applicable third-party notice set and binary-to-source
 dependency closure have not yet been independently reviewed. A qualified

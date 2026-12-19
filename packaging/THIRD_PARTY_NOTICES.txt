@@ -50,9 +50,10 @@ The FFmpeg runtime in the validation MSIX was built from source in workflow
 run 50206229654 using the win64/gpl-shared recipe and pinned FFmpeg source
 revision 6bbc22dc09c214b2f5334afa30167fa1990eb5df. The VLC runtime was built
 from source in workflow run 50405661396. Validation MSIX workflow run
-50415173182 verified the packaged runtime files against those exact build
-outputs. Corresponding source candidates retain the pinned build recipes,
-source archives, downloaded source inputs, and generated build records.
+50530600334 verified the packaged runtime files and VLC notice-candidate
+files against those exact build outputs. The corresponding-source candidate
+retains the pinned build recipes, source archives, downloaded source inputs,
+and generated build records.
 
 This verification does not by itself establish the complete static-link or
 module dependency closure, the applicability of every third-party notice, or

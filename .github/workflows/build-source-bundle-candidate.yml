@@ -14,10 +14,9 @@ on:
         type: string
         default: "50405661396"
       msix_run_id:
-        description: Successful validation MSIX workflow run ID
+        description: Successful MSIX run with VLC notice-candidate hash verification
         required: true
         type: string
-        default: "50415173182"
 
 permissions:
   actions: read
