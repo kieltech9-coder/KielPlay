@@ -117,6 +117,10 @@ A draft source-offer template is in
 [packaging/SOURCE-OFFER-DRAFT.txt](./packaging/SOURCE-OFFER-DRAFT.txt). It is
 not ready to distribute until its URL identifies the exact published source
 and the corresponding source for bundled components is available.
+A draft privacy policy is in
+[PRIVACY-POLICY-DRAFT.md](./PRIVACY-POLICY-DRAFT.md). It contains publisher
+and age-group confirmation items and must be reviewed and published at a
+stable HTTPS URL before it is entered in the Store listing.
 
 To build the x64 MSIX, use Windows with Python 3.12, the .NET 8 SDK, and the
 Windows SDK's `MakeAppx.exe`. Supply a complete VLC runtime directory, a
@@ -138,6 +142,11 @@ for KielPlay, not the display name alone. The pinned Node runtime is bundled
 with yt-dlp's default dependencies, including its EJS scripts, so YouTube
 extraction does not depend on users installing a JavaScript runtime or fetching
 challenge scripts separately.
+When using the source-built VLC output, pass its
+`vlc-contrib-notices` directory with `-VlcContribNoticesDirectory` to include
+the collected candidate notices under `licenses\VLC-Contrib-Candidates`.
+Those files are overinclusive review material, not proof of a complete notice
+set.
 
 This is packaging groundwork, not a completed Store submission. The embedded
 player uses the installed Microsoft Edge WebView2 Evergreen Runtime; it is not
@@ -150,9 +159,12 @@ script copies license notices but does not publish those source materials.
 The manual `Build validation MSIX from source runs` workflow downloads the
 successful FFmpeg and VLC source-build artifacts on GitHub-hosted runners,
 validates their build manifests, builds an unsigned validation MSIX on Windows,
-and verifies the packaged FFmpeg/VLC file hashes against those exact inputs.
-It uploads a validation-only artifact; it does not publish a Store package or
-complete the still-pending corresponding-source offer and VLC notice review.
+includes VLC's collected notice candidates, and verifies the packaged
+FFmpeg/VLC runtime and notice-file hashes against those exact inputs. The VLC
+notice candidates are intentionally overinclusive and are not an approved
+final notice set. The workflow uploads a validation-only artifact; it does not
+publish a Store package or complete the still-pending corresponding-source
+offer and notice review.
 
 The manual `Build corresponding-source candidate` workflow can then assemble a
 versioned source-bundle candidate on a GitHub-hosted runner from those exact

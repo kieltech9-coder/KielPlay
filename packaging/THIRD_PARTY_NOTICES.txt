@@ -14,10 +14,13 @@ The MSIX build bundles these third-party components:
   VideoLAN's source release is at
   https://download.videolan.org/pub/videolan/vlc/3.0.17.4/vlc-3.0.17.4.tar.xz
   (SHA-256 8C5A62D88A4FB45C1B095CF10BEFEF217DFA87AEDCEC5184B9E7D590B6DD4133);
-  it also contains COPYING.LIB (LGPL version 2.1).
-  The exact modules and dependency sources used by this runtime, and their
-  complete applicable notices, have not been established. This is not yet a
-  complete VLC notice set for public distribution.
+  the source also contains COPYING.LIB (LGPL version 2.1). The validation
+  runtime was built from source in VLC workflow run 50405661396 at commit
+  a3fd7f85704d8e2d1acb45df3ff880af62c813e0. It is not claimed to be
+  byte-identical to VideoLAN's signed release package. The exact applicable
+  notices for every linked module and contrib dependency have not been
+  independently established; this is not yet a complete VLC notice set for
+  public distribution.
 * PySide6 and Shiboken: LGPL-3.0-only or GPL-2.0-only or GPL-3.0-only.
 * python-vlc: LGPL-2.1-or-later.
 * Pillow: MIT-CMU.
@@ -41,40 +44,23 @@ components before public distribution. This file is a summary, not a
 replacement for the component license texts.
 The build script copies Python package license/notice files under
 licenses\Python, FFmpeg's supplied license under licenses\FFmpeg, and the VLC
-runtime directory, including its supplied license file. The packaged VLC tree
-was compared with the installed VideoLAN 3.0.17.4 runtime: all 577 packaged
-files match their installed counterparts byte-for-byte, including 364 plugin
-DLLs. The core VLC binaries have valid VideoLAN signatures. No additional
-standalone module/dependency license or notice files were found in that
-runtime directory; this does not establish that no additional notices apply.
+runtime directory, including its supplied license file.
 
-For source review, the corresponding-source candidate includes 90 selected
-inputs from VLC 3.0.17.4's Windows contrib fetch plan, four additional
-exact-commit source snapshots, eight supplemental tarballs from the retained
-contrib cache, and an over-inclusive corpus of 247 license/notice-like files
-found in the archived sources. Seven supplemental tarballs match recipe
-SHA-512 entries; AOM and x264 have no recipe checksums. The corpus also
-contains vendored, test, documentation, and potentially unused materials. It
-is now cross-referenced to candidate plugin/contrib relations in
-`VLC-plugin-notice-candidate-map.csv`, alongside a 364-row mapping from
-packaged plugin DLL hashes to VLC Automake targets and source declarations.
-The contrib relations are inferred from source recipe declarations, not from
-the historical release link map, and are not a definitive set of applicable
-notices. The VLC build configuration and exact source inputs used for the
-signed runtime remain only partially verified: VideoLAN's tag CI definition
-indicates a source-based contrib build, but the historical job trace and
-artifacts are unavailable. This notice file is not yet a complete VLC notice
-set for public distribution.
+The FFmpeg runtime in the validation MSIX was built from source in workflow
+run 50206229654 using the win64/gpl-shared recipe and pinned FFmpeg source
+revision 6bbc22dc09c214b2f5334afa30167fa1990eb5df. The VLC runtime was built
+from source in workflow run 50405661396. Validation MSIX workflow run
+50415173182 verified the packaged runtime files against those exact build
+outputs. Corresponding source candidates retain the pinned build recipes,
+source archives, downloaded source inputs, and generated build records.
 
-The supplied FFmpeg build's source commit, build date, GPL shared
-configuration, and 51 enabled external-library adapters correlate with a
-successful same-day FFmpeg-Builds CI job using the archived recipe commit.
-`FFmpeg-adapter-input-map.csv` maps each adapter to the recipe source and
-declared prerequisites; `FFmpeg-source-input-usage-map.csv` classifies all 93
-recipe pins, and `FFmpeg-source-notice-candidates.csv` indexes candidate
-license/notice files. These recipe-derived records do not verify the
-historical job's fetched bytes or final static-link closure. Eleven pins
-remain usage-uncertain and submodule inputs still need reconciliation. The
-VLC source/build inputs and complete module/dependency notices also remain
-unresolved. KielPlay's source and these materials must be made available to
-users as required by the applicable GPL terms.
+This verification does not by itself establish the complete static-link or
+module dependency closure, the applicability of every third-party notice, or
+that a source offer is publicly available. Candidate notice collections may
+include unused, vendored, test, or documentation materials and are not a
+qualified determination of applicable notices. The corresponding-source
+candidate is not a public offer. Do not distribute this validation package
+until the source and notice review is complete, the exact final MSIX is
+verified, and a durable public source URL is included in the offer. KielPlay's
+source and required build materials must be made available as required by
+applicable license terms.

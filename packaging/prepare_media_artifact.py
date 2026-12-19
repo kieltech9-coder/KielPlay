@@ -87,6 +87,23 @@ def find_vlc_runtime(artifact_root: Path) -> Path:
     return candidates[0]
 
 
+def find_vlc_notices(artifact_root: Path) -> Path:
+    candidates = [
+        path
+        for path in artifact_root.rglob("vlc-contrib-notices")
+        if path.is_dir()
+        and (path / "README.txt").is_file()
+        and (path / "VLC-CONTRIB-NOTICE-CANDIDATES.csv").is_file()
+        and (path / "files").is_dir()
+    ]
+    if len(candidates) != 1:
+        raise RuntimeError(
+            "Expected one complete VLC contrib notice candidate directory "
+            f"in the source artifact; found {len(candidates)}."
+        )
+    return candidates[0]
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as source:
@@ -128,7 +145,11 @@ def prepare_ffmpeg(artifact_root: Path, output_dir: Path) -> None:
     write_runtime_manifest(output_dir)
 
 
-def prepare_vlc(artifact_root: Path, output_dir: Path) -> None:
+def prepare_vlc(
+    artifact_root: Path,
+    output_dir: Path,
+    notices_output_dir: Path | None = None,
+) -> None:
     runtime = find_vlc_runtime(artifact_root)
     build_root = runtime.parent
     manifest_entries = verify_build_manifest(build_root)
@@ -144,6 +165,14 @@ def prepare_vlc(artifact_root: Path, output_dir: Path) -> None:
     ):
         raise RuntimeError("The VLC runtime unexpectedly contains browser plugin DLLs.")
     shutil.copytree(runtime, output_dir)
+    if notices_output_dir is not None:
+        notices = find_vlc_notices(artifact_root)
+        require_manifest_entries(
+            build_root,
+            [path for path in notices.rglob("*") if path.is_file()],
+            manifest_entries,
+        )
+        shutil.copytree(notices, notices_output_dir)
 
 
 def write_runtime_manifest(root: Path) -> None:
@@ -165,16 +194,30 @@ def main() -> None:
     parser.add_argument("--component", choices=("ffmpeg", "vlc"), required=True)
     parser.add_argument("--artifact-root", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--notices-output-dir", type=Path)
     args = parser.parse_args()
 
+    if args.notices_output_dir is not None and args.component != "vlc":
+        raise RuntimeError("--notices-output-dir is only valid for VLC artifacts.")
     artifact_root = args.artifact_root.resolve(strict=True)
     output_dir = args.output_dir.resolve()
     if output_dir.exists() and any(output_dir.iterdir()):
         raise FileExistsError(f"Refusing to overwrite staged runtime: {output_dir}")
+    notices_output_dir = (
+        args.notices_output_dir.resolve() if args.notices_output_dir else None
+    )
+    if (
+        notices_output_dir is not None
+        and notices_output_dir.exists()
+        and any(notices_output_dir.iterdir())
+    ):
+        raise FileExistsError(
+            f"Refusing to overwrite staged VLC notices: {notices_output_dir}"
+        )
     if args.component == "ffmpeg":
         prepare_ffmpeg(artifact_root, output_dir)
     else:
-        prepare_vlc(artifact_root, output_dir)
+        prepare_vlc(artifact_root, output_dir, notices_output_dir)
     print(f"Prepared {args.component} runtime at {output_dir}")
 
 

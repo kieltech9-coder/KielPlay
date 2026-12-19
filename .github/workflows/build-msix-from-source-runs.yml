@@ -115,13 +115,22 @@ jobs:
           python3 packaging/prepare_media_artifact.py \
             --component vlc \
             --artifact-root "$RUNNER_TEMP/vlc-source-artifact" \
-            --output-dir "$RUNNER_TEMP/vlc-runtime"
+            --output-dir "$RUNNER_TEMP/vlc-runtime" \
+            --notices-output-dir "$RUNNER_TEMP/vlc-notices"
 
       - name: Upload staged VLC runtime
         uses: actions/upload-artifact@v4
         with:
           name: msix-input-vlc-${{ github.run_id }}
           path: ${{ runner.temp }}/vlc-runtime/**
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload VLC notice candidates
+        uses: actions/upload-artifact@v4
+        with:
+          name: msix-input-vlc-notices-${{ github.run_id }}
+          path: ${{ runner.temp }}/vlc-notices/**
           if-no-files-found: error
           retention-days: 7
 
@@ -163,17 +172,25 @@ jobs:
           name: msix-input-vlc-${{ github.run_id }}
           path: ${{ runner.temp }}\vlc-runtime
 
+      - name: Download VLC notice candidates
+        uses: actions/download-artifact@v4
+        with:
+          name: msix-input-vlc-notices-${{ github.run_id }}
+          path: ${{ runner.temp }}\vlc-notices
+
       - name: Build unsigned validation MSIX
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $ffmpegBin = Join-Path $env:RUNNER_TEMP "ffmpeg-runtime\bin"
           $vlcRuntime = Join-Path $env:RUNNER_TEMP "vlc-runtime"
+          $vlcNotices = Join-Path $env:RUNNER_TEMP "vlc-notices"
           $node = (Get-Command node.exe -ErrorAction Stop).Source
           $output = Join-Path $env:GITHUB_WORKSPACE "artifacts\msix-validation"
           & .\packaging\build_msix.ps1 `
             -VlcRuntimeDirectory $vlcRuntime `
             -FfmpegBinDirectory $ffmpegBin `
+            -VlcContribNoticesDirectory $vlcNotices `
             -NodeExecutablePath $node `
             -OutputDirectory $output
           if ($LASTEXITCODE -ne 0) {
@@ -193,6 +210,7 @@ jobs:
             --msix $msix `
             --ffmpeg-bin (Join-Path $env:RUNNER_TEMP "ffmpeg-runtime\bin") `
             --vlc-runtime (Join-Path $env:RUNNER_TEMP "vlc-runtime") `
+            --vlc-notices (Join-Path $env:RUNNER_TEMP "vlc-notices") `
             --output (Join-Path $env:GITHUB_WORKSPACE `
               "artifacts\msix-validation\MSIX-RUNTIME-VERIFICATION.txt") `
             --ffmpeg-run-id $env:FFMPEG_RUN_ID `
@@ -206,7 +224,8 @@ jobs:
         run: |
           @"
           This unsigned MSIX is a validation candidate only, not a Store submission.
-          The current VLC dependency and applicable-notice review is incomplete.
+          The included VLC contrib notices are an overinclusive candidate set,
+          and the dependency and applicable-notice review is incomplete.
           Do not distribute this package until the notices and corresponding-source
           offer are finalized and verified for this exact MSIX.
           "@ | Set-Content -Encoding utf8 `

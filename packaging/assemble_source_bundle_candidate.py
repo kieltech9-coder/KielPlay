@@ -23,6 +23,7 @@ VLC_REQUIRED_FILES = (
     "VLC-COMPILER-TARGET.txt",
     "VLC-CONTRIB-INPUT-SHA256SUMS",
     "VLC-CONTRIB-PACKAGE-LIST.txt",
+    "VLC-PACKAGING.txt",
     "VLC-SOURCE-COMMIT.txt",
     "VLC-SUBMODULES.txt",
     "VLC-TOOLCHAIN-PACKAGES.tsv",
@@ -209,6 +210,8 @@ def collect_vlc(
         copy_file(find_unique_file(artifact_root, name), vlc_root / name)
     source_archive = find_unique_file(artifact_root, f"vlc-source-{revision}.tar.gz")
     copy_file(source_archive, vlc_root / source_archive.name)
+    build_log = find_unique_file(artifact_root, "vlc-build.log")
+    copy_file(build_log, vlc_root / "vlc-build.log")
     config_archive = find_unique_file(artifact_root, "vlc-generated-build-config.tar.gz")
     copy_file(config_archive, vlc_root / config_archive.name)
     copy_file(build_root / "SHA256SUMS", vlc_root / "BUILD-OUTPUT-SHA256SUMS.txt")
@@ -238,6 +241,10 @@ def read_msix_identity(
         raise RuntimeError("The MSIX verification report references a different FFmpeg run.")
     if f"VLC source workflow run: {expected_vlc_run}" not in report:
         raise RuntimeError("The MSIX verification report references a different VLC run.")
+    if "VLC notice-candidate files hash-verified: " not in report:
+        raise RuntimeError(
+            "The MSIX verification report does not verify the VLC notice candidates."
+        )
     if "validation" not in validation_only.read_text(encoding="utf-8").lower():
         raise RuntimeError("The MSIX artifact is not explicitly marked validation-only.")
     return msix, actual_msix_hash, verification, validation_only

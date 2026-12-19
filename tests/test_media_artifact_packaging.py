@@ -63,10 +63,26 @@ class MediaArtifactPackagingTests(unittest.TestCase):
         localized_dir = self.vlc_source_runtime / "locale" / "ca@valencia" / "LC_MESSAGES"
         localized_dir.mkdir(parents=True)
         (localized_dir / "vlc.mo").write_bytes(b"localized catalog")
+        self.vlc_notices = self.vlc_artifact / "vlc-contrib-notices"
+        notice_files = self.vlc_notices / "files" / "sample"
+        notice_files.mkdir(parents=True)
+        (self.vlc_notices / "README.txt").write_text(
+            "Overinclusive candidate notices",
+            encoding="utf-8",
+        )
+        (self.vlc_notices / "VLC-CONTRIB-NOTICE-CANDIDATES.csv").write_text(
+            "source_archive,sha256\n",
+            encoding="utf-8",
+        )
+        (notice_files / "LICENSE.txt").write_text(
+            "Candidate license",
+            encoding="utf-8",
+        )
         write_build_manifest(self.vlc_artifact)
 
         self.ffmpeg_runtime = self.root / "staged-ffmpeg"
         self.vlc_runtime = self.root / "staged-vlc"
+        self.vlc_notices_runtime = self.root / "staged-vlc-notices"
         self._run(
             sys.executable,
             "-B",
@@ -88,6 +104,8 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             str(self.vlc_artifact),
             "--output-dir",
             str(self.vlc_runtime),
+            "--notices-output-dir",
+            str(self.vlc_notices_runtime),
         )
 
     def tearDown(self) -> None:
@@ -102,7 +120,12 @@ class MediaArtifactPackagingTests(unittest.TestCase):
         )
         return result
 
-    def _make_msix(self, path: Path, changed_vlc_plugin: bool = False) -> None:
+    def _make_msix(
+        self,
+        path: Path,
+        changed_vlc_plugin: bool = False,
+        changed_vlc_notice: bool = False,
+    ) -> None:
         with zipfile.ZipFile(path, "w") as archive:
             for file in (self.ffmpeg_runtime / "bin").iterdir():
                 if file.is_file():
@@ -117,6 +140,16 @@ class MediaArtifactPackagingTests(unittest.TestCase):
                         f"vlc/{quote(relative, safe='/')}",
                         data,
                     )
+            for file in self.vlc_notices_runtime.rglob("*"):
+                if file.is_file():
+                    data = file.read_bytes()
+                    if changed_vlc_notice and file.name == "LICENSE.txt":
+                        data = b"changed notice"
+                    relative = file.relative_to(self.vlc_notices_runtime).as_posix()
+                    archive.writestr(
+                        f"licenses/VLC-Contrib-Candidates/{quote(relative, safe='/')}",
+                        data,
+                    )
 
     def test_build_inputs_are_staged_and_hash_verified_in_msix(self) -> None:
         staged_bin = self.ffmpeg_runtime / "bin"
@@ -125,6 +158,7 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             {"ffmpeg.exe", "ffprobe.exe", "avcodec.dll"},
         )
         self.assertTrue((self.ffmpeg_runtime / "LICENSE.txt").is_file())
+        self.assertTrue((self.vlc_notices_runtime / "README.txt").is_file())
 
         msix = self.root / "candidate.msix"
         self._make_msix(msix)
@@ -139,6 +173,8 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             str(staged_bin),
             "--vlc-runtime",
             str(self.vlc_runtime),
+            "--vlc-notices",
+            str(self.vlc_notices_runtime),
             "--output",
             str(evidence),
             "--ffmpeg-run-id",
@@ -149,6 +185,7 @@ class MediaArtifactPackagingTests(unittest.TestCase):
         report = evidence.read_text(encoding="utf-8")
         self.assertIn("FFmpeg runtime files hash-verified: 3", report)
         self.assertIn("VLC runtime files hash-verified: 5", report)
+        self.assertIn("VLC notice-candidate files hash-verified: 3", report)
 
     def test_staging_rejects_build_manifest_mismatch(self) -> None:
         (self.ffmpeg_artifact / "bin" / "ffmpeg.exe").write_bytes(b"tampered")
@@ -180,6 +217,8 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             str(self.ffmpeg_runtime / "bin"),
             "--vlc-runtime",
             str(self.vlc_runtime),
+            "--vlc-notices",
+            str(self.vlc_notices_runtime),
             "--output",
             str(self.root / "rejected.txt"),
             "--ffmpeg-run-id",
@@ -189,6 +228,31 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             expected=1,
         )
         self.assertIn("VLC file hash mismatch", result.stderr)
+
+    def test_msix_verification_rejects_changed_vlc_notice_candidate(self) -> None:
+        msix = self.root / "tampered-notices.msix"
+        self._make_msix(msix, changed_vlc_notice=True)
+        result = self._run(
+            sys.executable,
+            "-B",
+            str(VERIFY_SCRIPT),
+            "--msix",
+            str(msix),
+            "--ffmpeg-bin",
+            str(self.ffmpeg_runtime / "bin"),
+            "--vlc-runtime",
+            str(self.vlc_runtime),
+            "--vlc-notices",
+            str(self.vlc_notices_runtime),
+            "--output",
+            str(self.root / "rejected-notices.txt"),
+            "--ffmpeg-run-id",
+            "101",
+            "--vlc-run-id",
+            "202",
+            expected=1,
+        )
+        self.assertIn("VLC notice-candidate file hash mismatch", result.stderr)
 
 
 if __name__ == "__main__":

@@ -96,6 +96,8 @@ class SourceBundleCandidateTests(unittest.TestCase):
         (self.vlc / "VLC-COMPILER-TARGET.txt").write_text("target", encoding="utf-8")
         (self.vlc / "VLC-CONTRIB-INPUT-SHA256SUMS").write_text("hashes", encoding="utf-8")
         (self.vlc / "VLC-CONTRIB-PACKAGE-LIST.txt").write_text("packages", encoding="utf-8")
+        (self.vlc / "VLC-PACKAGING.txt").write_text("packaging", encoding="utf-8")
+        (self.vlc / "vlc-build.log").write_text("link transcript", encoding="utf-8")
         (self.vlc / "VLC-SOURCE-COMMIT.txt").write_text(
             f"commit {VLC_REVISION}\n", encoding="utf-8"
         )
@@ -121,7 +123,8 @@ class SourceBundleCandidateTests(unittest.TestCase):
             "Validation-only MSIX media runtime verification\n"
             f"MSIX SHA-256: {msix_hash}\n"
             "FFmpeg source workflow run: 101\n"
-            "VLC source workflow run: 202\n",
+            "VLC source workflow run: 202\n"
+            "VLC notice-candidate files hash-verified: 3\n",
             encoding="utf-8",
         )
         (self.msix_artifact / "VALIDATION-ONLY.txt").write_text(
@@ -221,6 +224,8 @@ class SourceBundleCandidateTests(unittest.TestCase):
                 root + "build-inputs/vlc/vlc-contrib-notices/README.txt",
                 names,
             )
+            self.assertIn(root + "build-inputs/vlc/vlc-build.log", names)
+            self.assertIn(root + "build-inputs/vlc/VLC-PACKAGING.txt", names)
             self.assertIn(root + "source/THIRD_PARTY_NOTICES.txt", names)
             self.assertNotIn(
                 root + "build-inputs/ffmpeg/build-materials/bin/ffmpeg.exe",

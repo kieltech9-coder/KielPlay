@@ -94,11 +94,50 @@ def verify_ffmpeg(archive: zipfile.ZipFile, bin_dir: Path) -> int:
     return len(selected)
 
 
+def verify_vlc_notices(
+    archive: zipfile.ZipFile,
+    notices_root: Path,
+) -> int:
+    prefix = "licenses/VLC-Contrib-Candidates/"
+    expected = {
+        path.relative_to(notices_root).as_posix(): path
+        for path in runtime_files(notices_root)
+    }
+    packaged = {}
+    for name in archive.namelist():
+        if not name.startswith(prefix) or name.endswith("/"):
+            continue
+        relative = unquote(name[len(prefix) :])
+        if relative in packaged:
+            raise RuntimeError(
+                "Multiple VLC notice MSIX entries decode to the same path: "
+                f"{relative}"
+            )
+        packaged[relative] = name
+    if set(expected) != set(packaged):
+        missing = sorted(set(expected) - set(packaged))
+        unexpected = sorted(set(packaged) - set(expected))
+        raise RuntimeError(
+            "VLC notice-candidate file set differs from the staged source. "
+            f"Missing: {missing[:10]}; unexpected: {unexpected[:10]}."
+        )
+
+    for relative, source in expected.items():
+        member = packaged[relative]
+        if sha256_file(source) != sha256_zip_member(archive, member):
+            raise RuntimeError(
+                "VLC notice-candidate file hash mismatch in MSIX: "
+                f"{prefix}{relative}"
+            )
+    return len(expected)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--msix", type=Path, required=True)
     parser.add_argument("--ffmpeg-bin", type=Path, required=True)
     parser.add_argument("--vlc-runtime", type=Path, required=True)
+    parser.add_argument("--vlc-notices", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ffmpeg-run-id", required=True)
     parser.add_argument("--vlc-run-id", required=True)
@@ -107,13 +146,21 @@ def main() -> None:
     msix = args.msix.resolve(strict=True)
     ffmpeg_bin = args.ffmpeg_bin.resolve(strict=True)
     vlc_runtime = args.vlc_runtime.resolve(strict=True)
+    vlc_notices = (
+        args.vlc_notices.resolve(strict=True) if args.vlc_notices else None
+    )
     with zipfile.ZipFile(msix) as archive:
         ffmpeg_count = verify_ffmpeg(archive, ffmpeg_bin)
         vlc_count = verify_vlc(archive, vlc_runtime)
+        vlc_notice_count = (
+            verify_vlc_notices(archive, vlc_notices)
+            if vlc_notices is not None
+            else None
+        )
 
     msix_hash = sha256_file(msix)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
+    report = (
         "Validation-only MSIX media runtime verification\n"
         f"MSIX: {msix.name}\n"
         f"MSIX SHA-256: {msix_hash}\n"
@@ -121,13 +168,22 @@ def main() -> None:
         f"FFmpeg runtime files hash-verified: {ffmpeg_count}\n"
         f"VLC source workflow run: {args.vlc_run_id}\n"
         f"VLC runtime files hash-verified: {vlc_count}\n"
-        "VLC runtime file set: exact match, except packaging-generated files "
-        "explicitly removed by build_msix.ps1\n",
-        encoding="utf-8",
     )
+    if vlc_notice_count is not None:
+        report += f"VLC notice-candidate files hash-verified: {vlc_notice_count}\n"
+    report += (
+        "VLC runtime file set: exact match, except packaging-generated files "
+        "explicitly removed by build_msix.ps1\n"
+    )
+    args.output.write_text(report, encoding="utf-8")
     print(
         f"Verified {ffmpeg_count} FFmpeg files and {vlc_count} VLC files "
         f"against {msix.name} (SHA-256 {msix_hash})."
+        + (
+            f" Also verified {vlc_notice_count} VLC notice-candidate files."
+            if vlc_notice_count is not None
+            else ""
+        )
     )
 
 
