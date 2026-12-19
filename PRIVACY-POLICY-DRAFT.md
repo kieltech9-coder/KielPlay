@@ -1,8 +1,8 @@
 # KielPlay Privacy Policy
 
 **Draft for review - not yet a published policy.** This draft describes the
-current KielPlay desktop application and its configured online services as
-implemented in the source reviewed on December 19, 2026. KielTech must verify
+current KielPlay desktop application and the online services it actively uses,
+based on the source reviewed on December 19, 2026. KielTech must verify
 the statements, fill in the marked publisher details, and publish this policy
 at a stable public HTTPS URL before using it in a Microsoft Store listing.
 This draft is not legal advice.
@@ -23,19 +23,17 @@ following information to provide its features:
 
 * **Local settings and library data:** appearance preferences, the chosen
   download and media-library folders, playlists, locally indexed media paths
-  and file metadata, artwork thumbnails, feed caches, and (when enabled)
+  and file metadata, artwork thumbnails, and (when enabled)
   recent playback/download titles, event types, and timestamps. These are
   stored on the device under the user's Windows application-data folders.
   Recent activity is enabled by default, is capped at 200 entries, can be
   disabled in Settings, and can be cleared from Recent Activity. Disabling it
   stops new entries; it does not automatically erase existing entries.
-* **Search terms and page tokens:** searches made in KielPlay's online Home
-  feed are sent over HTTPS to KielPlay's Cloudflare Worker. For YouTube
-  searches, the Worker uses the search term and page token to request results
-  from the YouTube Data API. For Pixabay searches, it sends the search term
-  and page number to Pixabay. The Worker does not receive local media files.
-  The Home feed is currently paused and hidden in the app; this data flow
-  applies if that feature is re-enabled.
+* **Home discovery:** the Home feed and its search controls are disabled and
+  hidden in the current version. KielPlay does not send Home-feed search
+  terms or page tokens to its former Cloudflare search service or catalog
+  providers in this version. If Home discovery is reintroduced, this policy
+  will be updated to describe its data flows before that feature is enabled.
 * **Media URLs:** when a user asks KielPlay to inspect or download a URL,
   yt-dlp or the selected provider makes requests to that URL's service. The
   service may receive the URL, IP address, and ordinary request/device
@@ -47,46 +45,27 @@ following information to provide its features:
   enabled, KielPlay sends a local track's title, artist, and album information
   to Apple's iTunes Search API to find artwork. KielPlay downloads matching
   artwork and caches it locally.
-* **Network and abuse-prevention information:** online requests necessarily
-  expose an IP address and ordinary connection metadata to the network
-  providers involved. KielPlay's Cloudflare Worker uses the connecting IP for
-  rate limiting. The application code does not create a KielPlay user profile
-  from that IP.
+* **Network information:** when KielPlay makes a user-requested connection
+  to a media provider or online service, that provider can receive the
+  connecting IP address and ordinary connection metadata. KielTech does not
+  use those requests to create a KielPlay user profile.
 
 KielPlay scans only the media folders selected or configured by the user. It
 reads file metadata and embedded artwork locally for the library and playback
 features. The application does not upload those local media files to KielTech.
 Downloads are saved to the folder selected by the user.
 
-## Cloudflare service cache and retention
-
-The Cloudflare Worker stores search-result cache entries in its D1 database.
-The source currently sets a five-minute cache lifetime for YouTube search
-results and a 24-hour cache lifetime for Pixabay search results and
-KinoCheck trending pages. Expired entries are removed during cache updates;
-these lifetimes are not a promise that every expired database row is deleted
-at the exact expiration second. A daily YouTube search quota counter is also
-stored as an aggregate service counter, not as a per-user account record.
-Cloudflare rate-limit services use the connecting IP to enforce request
-limits.
-
-Cloudflare and the third-party services may process connection data, security
-events, or request metadata under their own practices. KielTech must confirm
-the Cloudflare account's logging, retention, and subprocessors settings before
-publishing this policy; those account-level settings cannot be established
-from the application source alone.
-
 ## Third-party services
 
-Depending on the feature used, KielPlay may connect to Cloudflare, Google and
-YouTube, Pixabay, KinoCheck, NASA, Internet Archive, Wikimedia Commons,
-PeerTube instances (including peertube.tv), Apple iTunes Search, and GitHub
-for yt-dlp's optional YouTube challenge components. The online Home catalog
-providers are currently inactive while that feed is paused. These providers
-receive the requests needed to deliver a feature when it is used and may
-process data under their own privacy policies and terms. YouTube playback and
-WebView2 may also store site data or cookies in the WebView2 user-data profile
-on the device.
+Depending on the feature used, KielPlay may connect to Google and YouTube
+when a user plays or downloads YouTube content, Apple iTunes Search when the
+optional music-artwork lookup is enabled, and the media service identified
+by a URL the user chooses to inspect or download. The disabled Home catalog
+does not currently request results from its former catalog providers. These
+providers receive the requests needed to deliver a feature when it is used
+and may process data under their own privacy policies and terms. YouTube
+playback and WebView2 may also store site data or cookies in the WebView2
+user-data profile on the device.
 
 KielPlay does not control the independent privacy practices, retention, or
 security of these providers. Users should review the policies of services
@@ -94,12 +73,13 @@ they choose to access. Their service use may be subject to additional terms.
 
 ## Storage, choices, and deletion
 
-Local settings, playlists, history, library indexes, feed caches, artwork
-caches, and downloaded media remain on the device until the user removes them
-or removes the relevant application data. Users can turn off new Recent
-Activity entries and clear saved Recent Activity in the app. Downloaded files
-can be deleted from their chosen folder. WebView2 site data and cookies are
-managed by the WebView2 profile and Windows application data.
+Local settings, playlists, history, library indexes, artwork caches, and
+downloaded media remain on the device until the user removes them or removes
+the relevant application data. Home-feed cache files from an earlier version,
+if present, may also remain in the application data folder. Users can turn
+off new Recent Activity entries and clear saved Recent Activity in the app.
+Downloaded files can be deleted from their chosen folder. WebView2 site data
+and cookies are managed by the WebView2 profile and Windows application data.
 
 KielTech does not currently provide a KielPlay account portal or a server-side
 account for users to access or delete. For a privacy request concerning
@@ -110,10 +90,12 @@ under their own policies.
 
 ## Security
 
-KielPlay uses HTTPS for its configured online search endpoints and validates
-those endpoint schemes in the application. No method of local storage or
-internet transmission is completely secure. Users should protect access to
-their Windows account and device.
+KielPlay's optional music-artwork lookup uses Apple's HTTPS service. Home
+discovery endpoints are not used in the current version. When a user submits
+a media URL, the destination and connection behavior depend on that URL and
+the provider. No method of local storage or internet transmission is
+completely secure. Users should protect access to their Windows account and
+device.
 
 ## Children
 
