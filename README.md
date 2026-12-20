@@ -147,11 +147,14 @@ with yt-dlp's default dependencies, including its EJS scripts, so YouTube
 extraction does not depend on users installing a JavaScript runtime or fetching
 challenge scripts separately.
 The source-build workflows collect notice candidates from the FFmpeg and VLC
-source trees and their retained dependency archives. The MSIX build requires
-both directories and includes them under `licenses\FFmpeg-Source-Candidates`
-and `licenses\VLC-Source-Candidates`. These overinclusive sets support review;
-their presence and hashes do not by themselves prove that every applicable
-notice has been identified.
+source trees and retained dependency archives. The VLC collector also scans
+loose build inputs for recognized notice filenames and known license-text
+markers, and reports inputs without such markers for review. The MSIX build
+requires both directories and includes them under
+`licenses\FFmpeg-Source-Candidates` and `licenses\VLC-Source-Candidates`.
+These overinclusive sets support review; marker scans, presence, and hashes do
+not by themselves prove which notices apply or that every applicable notice
+has been identified.
 
 This is packaging groundwork, not a completed Store submission. The embedded
 player uses the installed Microsoft Edge WebView2 Evergreen Runtime; it is not

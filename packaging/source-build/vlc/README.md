@@ -13,11 +13,12 @@ host runner so source inputs and generated configuration can be collected.
 The workflow artifact retains the staged runtime, VLC source snapshot,
 contrib source archives fetched by the build, their SHA-256 manifest, generated
 build configuration, compiler/container records, and candidate notice files.
-The notice collector scans the contrib archives fetched in this build. Its
-output intentionally skips loose contrib build inputs (such as generated
-headers and IDL files), reports how many it skipped, and is not the final app
-notice set until the runtime's modules and linked dependencies have been
-reconciled.
+The notice collector scans the contrib archives and loose contrib inputs
+fetched in this build. For loose inputs it collects recognized notice filenames
+and known license-text markers, and reports files without those markers.
+Marker scanning is not proof that an input has no license terms, and the
+result is not the final app notice set until the runtime's modules and linked
+dependencies have been reconciled.
 
 To run it, push the workflow and build scripts to `main`, then select
 **Actions > Build VLC source runtime > Run workflow**. The workflow does not

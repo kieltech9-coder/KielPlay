@@ -2,6 +2,7 @@ import argparse
 import csv
 import hashlib
 import re
+import shutil
 import tarfile
 import zipfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -13,8 +14,19 @@ NOTICE_NAME = re.compile(
     r"(?:$|[._ -]|\d)",
     re.IGNORECASE,
 )
+LICENSE_TEXT_MARKER = re.compile(
+    rb"SPDX-License-Identifier\s*:|"
+    rb"GNU\s+(?:LESSER\s+)?GENERAL\s+PUBLIC\s*\*?\s*LICENSE|"
+    rb"PERMISSION\s+IS\s+HEREBY\s+GRANTED|"
+    rb"REDISTRIBUTION\s+AND\s+USE\s+IN\s+SOURCE\s+AND\s+BINARY\s+FORMS|"
+    rb"APACHE\s+LICENSE,\s+VERSION|"
+    rb"PUBLIC DOMAIN|"
+    rb"CREATIVE\s+COMMONS",
+    re.IGNORECASE,
+)
 ARCHIVE_SUFFIXES = (".tar.gz", ".tar.bz2", ".tar.xz", ".tgz", ".zip")
 HASHED_TAR_XZ = re.compile(r"_[0-9a-f]{64}\.tar\.xz$", re.IGNORECASE)
+MAX_LOOSE_TEXT_SCAN_BYTES = 1024 * 1024
 
 
 def safe_member_path(name: str) -> Path | None:
@@ -62,6 +74,14 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def is_loose_notice_candidate(path: Path) -> bool:
+    if NOTICE_NAME.match(path.name):
+        return True
+    with path.open("rb") as source:
+        sample = source.read(MAX_LOOSE_TEXT_SCAN_BYTES)
+    return b"\x00" not in sample and bool(LICENSE_TEXT_MARKER.search(sample))
+
+
 def collect_notice_candidates(
     archives_dir: Path,
     output_dir: Path,
@@ -77,7 +97,7 @@ def collect_notice_candidates(
     supported = [
         path for path in inputs if path.name.lower().endswith(ARCHIVE_SUFFIXES)
     ]
-    skipped_inputs = len(inputs) - len(supported)
+    loose_inputs = [path for path in inputs if path not in supported]
     supported.sort(
         key=lambda path: (
             0 if HASHED_TAR_XZ.search(path.name) else 1,
@@ -108,6 +128,7 @@ def collect_notice_candidates(
 
     index_path = output_dir / index_name
     notice_count = 0
+    loose_notice_count = 0
     duplicate_archives = 0
     seen_archive_hashes = set()
     with index_path.open("w", newline="", encoding="utf-8") as index_file:
@@ -160,6 +181,32 @@ def collect_notice_candidates(
                 )
                 notice_count += 1
 
+        for path in loose_inputs:
+            if not is_loose_notice_candidate(path):
+                continue
+            relative_path = path.relative_to(archives_dir).as_posix()
+            member_path = safe_member_path(relative_path)
+            if member_path is None:
+                continue
+            source_key = hashlib.sha256(
+                f"loose-input:{relative_path}".encode("utf-8")
+            ).hexdigest()[:12]
+            collected_path = Path("files") / f"loose-{source_key}" / member_path
+            destination = output_dir / collected_path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, destination)
+            writer.writerow(
+                [
+                    f"loose-input:{relative_path}",
+                    relative_path,
+                    collected_path.as_posix(),
+                    path.stat().st_size,
+                    sha256_file(path),
+                ]
+            )
+            notice_count += 1
+            loose_notice_count += 1
+
     if notice_count == 0:
         raise RuntimeError(
             "No license or notice files found in "
@@ -172,8 +219,13 @@ def collect_notice_candidates(
         f"Scanned unique source archives: {len(seen_archive_hashes)}\n"
         f"Additional source archives: {len(additional_archives)}\n"
         f"Duplicate archive contents skipped: {duplicate_archives}\n"
-        f"Unsupported input files skipped: {skipped_inputs}\n"
+        f"Loose inputs scanned: {len(loose_inputs)}\n"
+        f"Loose input notice candidates: {loose_notice_count}\n"
+        f"Loose inputs without recognized notice markers: "
+        f"{len(loose_inputs) - loose_notice_count}\n"
         f"Collected files: {notice_count}\n"
+        "Absence of a recognized filename or text marker does not establish "
+        "that a loose input has no applicable license terms.\n"
         "This set is intentionally inclusive. Confirm the built runtime's "
         "module and dependency closure before treating it as the final "
         "applicable notice set.\n",
@@ -183,7 +235,8 @@ def collect_notice_candidates(
         f"Scanned {len(seen_archive_hashes)} unique "
         f"{component_title} source archives; "
         f"skipped {duplicate_archives} duplicate archives and "
-        f"{skipped_inputs} unsupported inputs; "
+        f"scanned {len(loose_inputs)} loose inputs and found "
+        f"{loose_notice_count} loose-input notice candidates; "
         f"collected {notice_count} candidate notice files."
     )
     return notice_count
