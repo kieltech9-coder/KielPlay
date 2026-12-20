@@ -9,6 +9,10 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$NodeExecutablePath,
 
+    [Parameter(Mandatory = $true)]
+    [string]$FfmpegContribNoticesDirectory,
+
+    [Parameter(Mandatory = $true)]
     [string]$VlcContribNoticesDirectory,
 
     [string]$MakeAppxPath,
@@ -29,18 +33,28 @@ if (-not $OutputDirectory) {
 $VlcRuntimeDirectory = (Resolve-Path -LiteralPath $VlcRuntimeDirectory).Path
 $FfmpegBinDirectory = (Resolve-Path -LiteralPath $FfmpegBinDirectory).Path
 $NodeExecutablePath = (Resolve-Path -LiteralPath $NodeExecutablePath).Path
-if ($VlcContribNoticesDirectory) {
-    $VlcContribNoticesDirectory = (
-        Resolve-Path -LiteralPath $VlcContribNoticesDirectory
-    ).Path
-    foreach ($noticeFile in @(
-        (Join-Path $VlcContribNoticesDirectory "README.txt"),
-        (Join-Path $VlcContribNoticesDirectory "VLC-CONTRIB-NOTICE-CANDIDATES.csv"),
-        (Join-Path $VlcContribNoticesDirectory "files")
-    )) {
-        if (-not (Test-Path -LiteralPath $noticeFile)) {
-            throw "Required VLC notice-candidate input is missing: $noticeFile"
-        }
+$FfmpegContribNoticesDirectory = (
+    Resolve-Path -LiteralPath $FfmpegContribNoticesDirectory
+).Path
+$VlcContribNoticesDirectory = (
+    Resolve-Path -LiteralPath $VlcContribNoticesDirectory
+).Path
+foreach ($noticeFile in @(
+    (Join-Path $FfmpegContribNoticesDirectory "README.txt"),
+    (Join-Path $FfmpegContribNoticesDirectory "FFMPEG-SOURCE-NOTICE-CANDIDATES.csv"),
+    (Join-Path $FfmpegContribNoticesDirectory "files")
+)) {
+    if (-not (Test-Path -LiteralPath $noticeFile)) {
+        throw "Required FFmpeg notice-candidate input is missing: $noticeFile"
+    }
+}
+foreach ($noticeFile in @(
+    (Join-Path $VlcContribNoticesDirectory "README.txt"),
+    (Join-Path $VlcContribNoticesDirectory "VLC-CONTRIB-NOTICE-CANDIDATES.csv"),
+    (Join-Path $VlcContribNoticesDirectory "files")
+)) {
+    if (-not (Test-Path -LiteralPath $noticeFile)) {
+        throw "Required VLC notice-candidate input is missing: $noticeFile"
     }
 }
 $ffmpegPath = Join-Path $FfmpegBinDirectory "ffmpeg.exe"
@@ -246,13 +260,16 @@ try {
         -Destination $packageDirectory
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "THIRD_PARTY_NOTICES.txt") `
         -Destination $packageDirectory
-    if ($VlcContribNoticesDirectory) {
-        $vlcNoticeDestination = Join-Path `
-            $packageDirectory "licenses\VLC-Contrib-Candidates"
-        New-Item -ItemType Directory -Path $vlcNoticeDestination -Force | Out-Null
-        Copy-Item -Path (Join-Path $VlcContribNoticesDirectory "*") `
-            -Destination $vlcNoticeDestination -Recurse -Force
-    }
+    $ffmpegNoticeDestination = Join-Path `
+        $packageDirectory "licenses\FFmpeg-Contrib-Candidates"
+    New-Item -ItemType Directory -Path $ffmpegNoticeDestination -Force | Out-Null
+    Copy-Item -Path (Join-Path $FfmpegContribNoticesDirectory "*") `
+        -Destination $ffmpegNoticeDestination -Recurse -Force
+    $vlcNoticeDestination = Join-Path `
+        $packageDirectory "licenses\VLC-Contrib-Candidates"
+    New-Item -ItemType Directory -Path $vlcNoticeDestination -Force | Out-Null
+    Copy-Item -Path (Join-Path $VlcContribNoticesDirectory "*") `
+        -Destination $vlcNoticeDestination -Recurse -Force
     Copy-Item -LiteralPath $manifestPath `
         -Destination (Join-Path $packageDirectory "AppxManifest.xml")
 
@@ -285,6 +302,7 @@ try {
         "youtube_webview\publish\YoutubeWebViewHost.exe",
         "LICENSE",
         "THIRD_PARTY_NOTICES.txt",
+        "licenses\FFmpeg\LICENSE.txt",
         "licenses\Node\Node-v24.13.1-LICENSE.txt"
     )) {
         if (-not (Test-Path -LiteralPath (Join-Path $verificationDirectory $requiredPackageFile))) {
@@ -299,14 +317,14 @@ try {
             throw "Required yt-dlp EJS script is missing from the MSIX: $requiredEjsScript"
         }
     }
-    if ($VlcContribNoticesDirectory) {
-        foreach ($requiredNoticeFile in @(
-            "licenses\VLC-Contrib-Candidates\README.txt",
-            "licenses\VLC-Contrib-Candidates\VLC-CONTRIB-NOTICE-CANDIDATES.csv"
-        )) {
-            if (-not (Test-Path -LiteralPath (Join-Path $verificationDirectory $requiredNoticeFile))) {
-                throw "Required VLC notice-candidate file is missing from the MSIX: $requiredNoticeFile"
-            }
+    foreach ($requiredNoticeFile in @(
+        "licenses\FFmpeg-Contrib-Candidates\README.txt",
+        "licenses\FFmpeg-Contrib-Candidates\FFMPEG-SOURCE-NOTICE-CANDIDATES.csv",
+        "licenses\VLC-Contrib-Candidates\README.txt",
+        "licenses\VLC-Contrib-Candidates\VLC-CONTRIB-NOTICE-CANDIDATES.csv"
+    )) {
+        if (-not (Test-Path -LiteralPath (Join-Path $verificationDirectory $requiredNoticeFile))) {
+            throw "Required notice-candidate file is missing from the MSIX: $requiredNoticeFile"
         }
     }
     $manifestXml = [xml](Get-Content -LiteralPath `

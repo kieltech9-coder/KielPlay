@@ -126,13 +126,15 @@ deployment source in the repository settings.
 
 To build the x64 MSIX, use Windows with Python 3.12, the .NET 8 SDK, and the
 Windows SDK's `MakeAppx.exe`. Supply a complete VLC runtime directory, a
-matching FFmpeg `bin` directory and license, and the Node.js v24.13.1
-executable:
+matching FFmpeg `bin` directory and license, the source-derived FFmpeg and VLC
+notice-candidate directories, and the Node.js v24.13.1 executable:
 
 ```powershell
 .\packaging\build_msix.ps1 `
   -VlcRuntimeDirectory "C:\Program Files\VideoLAN\VLC" `
   -FfmpegBinDirectory "C:\path\to\ffmpeg\bin" `
+  -FfmpegContribNoticesDirectory "C:\path\to\ffmpeg-notice-candidates" `
+  -VlcContribNoticesDirectory "C:\path\to\vlc-contrib-notices" `
   -NodeExecutablePath "C:\Program Files\nodejs\node.exe"
 ```
 
@@ -144,11 +146,12 @@ for KielPlay, not the display name alone. The pinned Node runtime is bundled
 with yt-dlp's default dependencies, including its EJS scripts, so YouTube
 extraction does not depend on users installing a JavaScript runtime or fetching
 challenge scripts separately.
-When using the source-built VLC output, pass its
-`vlc-contrib-notices` directory with `-VlcContribNoticesDirectory` to include
-the collected candidate notices under `licenses\VLC-Contrib-Candidates`.
-Those files are overinclusive review material, not proof of a complete notice
-set.
+The source-build workflows collect notice candidates from the exact FFmpeg and
+VLC source inputs and the MSIX build requires both directories. They are
+included under `licenses\FFmpeg-Contrib-Candidates` and
+`licenses\VLC-Contrib-Candidates`. These overinclusive sets support review;
+their presence and hashes do not prove that every applicable notice has been
+identified.
 
 This is packaging groundwork, not a completed Store submission. The embedded
 player uses the installed Microsoft Edge WebView2 Evergreen Runtime; it is not
@@ -161,12 +164,12 @@ script copies license notices but does not publish those source materials.
 The manual `Build validation MSIX from source runs` workflow downloads the
 successful FFmpeg and VLC source-build artifacts on GitHub-hosted runners,
 validates their build manifests, builds an unsigned validation MSIX on Windows,
-includes VLC's collected notice candidates, and verifies the packaged
-FFmpeg/VLC runtime and notice-file hashes against those exact inputs. The VLC
-notice candidates are intentionally overinclusive and are not an approved
-final notice set. The workflow uploads a validation-only artifact; it does not
-publish a Store package or complete the still-pending corresponding-source
-offer and notice review.
+includes both components' collected notice candidates, and verifies the
+packaged FFmpeg/VLC runtimes and notice-file hashes against those exact inputs.
+The FFmpeg and VLC notice candidates are intentionally overinclusive and are
+not an approved final notice set. The workflow uploads a validation-only
+artifact; it does not publish a Store package or complete the still-pending
+corresponding-source offer and notice review.
 
 The manual `Build corresponding-source candidate` workflow can then assemble a
 versioned source-bundle candidate on a GitHub-hosted runner from those exact

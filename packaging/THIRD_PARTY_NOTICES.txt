@@ -7,7 +7,9 @@ The MSIX build bundles these third-party components:
 
 * Mutagen 1.48.1: GPL-2.0-or-later. Used by the Python application.
 * FFmpeg: GPL-3.0-or-later for the supplied GPL build. The matching
-  distribution license is copied into licenses\FFmpeg.
+  distribution license is copied into licenses\FFmpeg. Candidate notices
+  extracted from the exact source-build cache are included under
+  licenses\FFmpeg-Contrib-Candidates.
 * VLC 3.0.17.4 (VideoLAN): the runtime's GPL version 2 license text is in
   vlc\COPYING.txt. The version-matched upstream source tag is 3.0.17.4 at
   https://github.com/videolan/vlc/tree/c650ce1a4e352cc04192229a8878b8b6c312527d.
@@ -44,7 +46,9 @@ components before public distribution. This file is a summary, not a
 replacement for the component license texts.
 The build script copies Python package license/notice files under
 licenses\Python, FFmpeg's supplied license under licenses\FFmpeg, and the VLC
-runtime directory, including its supplied license file.
+runtime directory, including its supplied license file. It also includes the
+overinclusive FFmpeg and VLC source-derived notice candidates under
+licenses\FFmpeg-Contrib-Candidates and licenses\VLC-Contrib-Candidates.
 
 The FFmpeg runtime in the validation MSIX was built from source in workflow
 run 50206229654 using the win64/gpl-shared recipe and pinned FFmpeg source
@@ -59,9 +63,9 @@ This verification does not by itself establish the complete static-link or
 module dependency closure, the applicability of every third-party notice, or
 that a source offer is publicly available. Candidate notice collections may
 include unused, vendored, test, or documentation materials and are not a
-qualified determination of applicable notices. The corresponding-source
-candidate is not a public offer. Do not distribute this validation package
-until the source and notice review is complete, the exact final MSIX is
-verified, and a durable public source URL is included in the offer. KielPlay's
-source and required build materials must be made available as required by
-applicable license terms.
+determination of applicable notices. The corresponding-source candidate is
+not a public offer. Do not distribute this validation package until the
+source and notice review is complete, the exact final MSIX is verified, and a
+durable public source URL is included in the offer. KielPlay's source and
+required build materials must be made available as required by applicable
+license terms.

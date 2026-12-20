@@ -1,6 +1,7 @@
 import hashlib
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -48,6 +49,28 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             encoding="utf-8",
         )
         write_build_manifest(self.ffmpeg_artifact)
+        ffmpeg_recipe = (
+            self.ffmpeg_artifact.parents[1]
+            / "packaging"
+            / "source-build"
+            / "ffmpeg-builds"
+        )
+        ffmpeg_cache = ffmpeg_recipe / ".cache" / "downloads"
+        ffmpeg_cache.mkdir(parents=True)
+        (ffmpeg_recipe / "RECIPE_REVISION").write_text(
+            "a" * 40,
+            encoding="utf-8",
+        )
+        source_notice = self.root / "source-notice.txt"
+        source_notice.write_text("Dependency license", encoding="utf-8")
+        ffmpeg_archive = ffmpeg_cache / f"10-test_{'e' * 64}.tar.xz"
+        with tarfile.open(ffmpeg_archive, "w:xz") as archive:
+            archive.add(source_notice, arcname="libsample/LICENSE")
+            for unsafe_name in ("../escaped/LICENSE", "C:/escaped/LICENSE"):
+                member = tarfile.TarInfo(unsafe_name)
+                member.size = source_notice.stat().st_size
+                with source_notice.open("rb") as content:
+                    archive.addfile(member, content)
 
         self.vlc_artifact = self.root / "vlc-artifact"
         self.vlc_source_runtime = self.vlc_artifact / "vlc-runtime"
@@ -81,6 +104,7 @@ class MediaArtifactPackagingTests(unittest.TestCase):
         write_build_manifest(self.vlc_artifact)
 
         self.ffmpeg_runtime = self.root / "staged-ffmpeg"
+        self.ffmpeg_notices_runtime = self.root / "staged-ffmpeg-notices"
         self.vlc_runtime = self.root / "staged-vlc"
         self.vlc_notices_runtime = self.root / "staged-vlc-notices"
         self._run(
@@ -93,6 +117,8 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             str(self.ffmpeg_artifact.parents[1]),
             "--output-dir",
             str(self.ffmpeg_runtime),
+            "--notices-output-dir",
+            str(self.ffmpeg_notices_runtime),
         )
         self._run(
             sys.executable,
@@ -123,6 +149,7 @@ class MediaArtifactPackagingTests(unittest.TestCase):
     def _make_msix(
         self,
         path: Path,
+        changed_ffmpeg_notice: bool = False,
         changed_vlc_plugin: bool = False,
         changed_vlc_notice: bool = False,
     ) -> None:
@@ -130,6 +157,20 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             for file in (self.ffmpeg_runtime / "bin").iterdir():
                 if file.is_file():
                     archive.write(file, file.name)
+            archive.write(
+                self.ffmpeg_runtime / "LICENSE.txt",
+                "licenses/FFmpeg/LICENSE.txt",
+            )
+            for file in self.ffmpeg_notices_runtime.rglob("*"):
+                if file.is_file():
+                    data = file.read_bytes()
+                    if changed_ffmpeg_notice and file.name == "LICENSE":
+                        data = b"changed notice"
+                    relative = file.relative_to(self.ffmpeg_notices_runtime).as_posix()
+                    archive.writestr(
+                        f"licenses/FFmpeg-Contrib-Candidates/{quote(relative, safe='/')}",
+                        data,
+                    )
             for file in self.vlc_runtime.rglob("*"):
                 if file.is_file():
                     data = file.read_bytes()
@@ -158,6 +199,14 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             {"ffmpeg.exe", "ffprobe.exe", "avcodec.dll"},
         )
         self.assertTrue((self.ffmpeg_runtime / "LICENSE.txt").is_file())
+        ffmpeg_notice_files = list(
+            (self.ffmpeg_notices_runtime / "files").rglob("LICENSE")
+        )
+        self.assertEqual(len(ffmpeg_notice_files), 1)
+        self.assertEqual(
+            ffmpeg_notice_files[0].read_text(encoding="utf-8"),
+            "Dependency license",
+        )
         self.assertTrue((self.vlc_notices_runtime / "README.txt").is_file())
 
         msix = self.root / "candidate.msix"
@@ -171,6 +220,10 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             str(msix),
             "--ffmpeg-bin",
             str(staged_bin),
+            "--ffmpeg-license",
+            str(self.ffmpeg_runtime / "LICENSE.txt"),
+            "--ffmpeg-notices",
+            str(self.ffmpeg_notices_runtime),
             "--vlc-runtime",
             str(self.vlc_runtime),
             "--vlc-notices",
@@ -184,6 +237,8 @@ class MediaArtifactPackagingTests(unittest.TestCase):
         )
         report = evidence.read_text(encoding="utf-8")
         self.assertIn("FFmpeg runtime files hash-verified: 3", report)
+        self.assertIn("FFmpeg license file hash-verified: 1", report)
+        self.assertIn("FFmpeg notice-candidate files hash-verified: 3", report)
         self.assertIn("VLC runtime files hash-verified: 5", report)
         self.assertIn("VLC notice-candidate files hash-verified: 3", report)
 
@@ -200,6 +255,8 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             str(self.ffmpeg_artifact.parents[1]),
             "--output-dir",
             str(output),
+            "--notices-output-dir",
+            str(self.root / "rejected-ffmpeg-notices"),
             expected=1,
         )
         self.assertIn("Build checksum mismatch", result.stderr)
@@ -215,6 +272,10 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             str(msix),
             "--ffmpeg-bin",
             str(self.ffmpeg_runtime / "bin"),
+            "--ffmpeg-license",
+            str(self.ffmpeg_runtime / "LICENSE.txt"),
+            "--ffmpeg-notices",
+            str(self.ffmpeg_notices_runtime),
             "--vlc-runtime",
             str(self.vlc_runtime),
             "--vlc-notices",
@@ -240,6 +301,10 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             str(msix),
             "--ffmpeg-bin",
             str(self.ffmpeg_runtime / "bin"),
+            "--ffmpeg-license",
+            str(self.ffmpeg_runtime / "LICENSE.txt"),
+            "--ffmpeg-notices",
+            str(self.ffmpeg_notices_runtime),
             "--vlc-runtime",
             str(self.vlc_runtime),
             "--vlc-notices",
@@ -253,6 +318,35 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             expected=1,
         )
         self.assertIn("VLC notice-candidate file hash mismatch", result.stderr)
+
+    def test_msix_verification_rejects_changed_ffmpeg_notice_candidate(self) -> None:
+        msix = self.root / "tampered-ffmpeg-notices.msix"
+        self._make_msix(msix, changed_ffmpeg_notice=True)
+        result = self._run(
+            sys.executable,
+            "-B",
+            str(VERIFY_SCRIPT),
+            "--msix",
+            str(msix),
+            "--ffmpeg-bin",
+            str(self.ffmpeg_runtime / "bin"),
+            "--ffmpeg-license",
+            str(self.ffmpeg_runtime / "LICENSE.txt"),
+            "--ffmpeg-notices",
+            str(self.ffmpeg_notices_runtime),
+            "--vlc-runtime",
+            str(self.vlc_runtime),
+            "--vlc-notices",
+            str(self.vlc_notices_runtime),
+            "--output",
+            str(self.root / "rejected-ffmpeg-notices.txt"),
+            "--ffmpeg-run-id",
+            "101",
+            "--vlc-run-id",
+            "202",
+            expected=1,
+        )
+        self.assertIn("FFmpeg notice-candidate file hash mismatch", result.stderr)
 
 
 if __name__ == "__main__":

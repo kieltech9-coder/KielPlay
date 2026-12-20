@@ -83,13 +83,22 @@ jobs:
           python3 packaging/prepare_media_artifact.py \
             --component ffmpeg \
             --artifact-root "$RUNNER_TEMP/ffmpeg-source-artifact" \
-            --output-dir "$RUNNER_TEMP/ffmpeg-runtime"
+            --output-dir "$RUNNER_TEMP/ffmpeg-runtime" \
+            --notices-output-dir "$RUNNER_TEMP/ffmpeg-notices"
 
       - name: Upload staged FFmpeg runtime
         uses: actions/upload-artifact@v4
         with:
           name: msix-input-ffmpeg-${{ github.run_id }}
           path: ${{ runner.temp }}/ffmpeg-runtime/**
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload FFmpeg notice candidates
+        uses: actions/upload-artifact@v4
+        with:
+          name: msix-input-ffmpeg-notices-${{ github.run_id }}
+          path: ${{ runner.temp }}/ffmpeg-notices/**
           if-no-files-found: error
           retention-days: 7
 
@@ -172,6 +181,12 @@ jobs:
           name: msix-input-vlc-${{ github.run_id }}
           path: ${{ runner.temp }}\vlc-runtime
 
+      - name: Download FFmpeg notice candidates
+        uses: actions/download-artifact@v4
+        with:
+          name: msix-input-ffmpeg-notices-${{ github.run_id }}
+          path: ${{ runner.temp }}\ffmpeg-notices
+
       - name: Download VLC notice candidates
         uses: actions/download-artifact@v4
         with:
@@ -183,6 +198,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $ffmpegBin = Join-Path $env:RUNNER_TEMP "ffmpeg-runtime\bin"
+          $ffmpegNotices = Join-Path $env:RUNNER_TEMP "ffmpeg-notices"
           $vlcRuntime = Join-Path $env:RUNNER_TEMP "vlc-runtime"
           $vlcNotices = Join-Path $env:RUNNER_TEMP "vlc-notices"
           $node = (Get-Command node.exe -ErrorAction Stop).Source
@@ -190,6 +206,7 @@ jobs:
           & .\packaging\build_msix.ps1 `
             -VlcRuntimeDirectory $vlcRuntime `
             -FfmpegBinDirectory $ffmpegBin `
+            -FfmpegContribNoticesDirectory $ffmpegNotices `
             -VlcContribNoticesDirectory $vlcNotices `
             -NodeExecutablePath $node `
             -OutputDirectory $output
@@ -209,6 +226,8 @@ jobs:
           python packaging\verify_msix_media.py `
             --msix $msix `
             --ffmpeg-bin (Join-Path $env:RUNNER_TEMP "ffmpeg-runtime\bin") `
+            --ffmpeg-license (Join-Path $env:RUNNER_TEMP "ffmpeg-runtime\LICENSE.txt") `
+            --ffmpeg-notices (Join-Path $env:RUNNER_TEMP "ffmpeg-notices") `
             --vlc-runtime (Join-Path $env:RUNNER_TEMP "vlc-runtime") `
             --vlc-notices (Join-Path $env:RUNNER_TEMP "vlc-notices") `
             --output (Join-Path $env:GITHUB_WORKSPACE `
@@ -224,7 +243,7 @@ jobs:
         run: |
           @"
           This unsigned MSIX is a validation candidate only, not a Store submission.
-          The included VLC contrib notices are an overinclusive candidate set,
+          The included FFmpeg and VLC notices are overinclusive candidate sets,
           and the dependency and applicable-notice review is incomplete.
           Do not distribute this package until the notices and corresponding-source
           offer are finalized and verified for this exact MSIX.

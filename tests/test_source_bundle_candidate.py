@@ -45,13 +45,15 @@ class SourceBundleCandidateTests(unittest.TestCase):
         (recipe / "scripts.d" / "build.sh").write_text(
             "build recipe", encoding="utf-8"
         )
-        source_bytes = b"exact source input"
-        (recipe / ".cache" / "downloads" / f"10-test_{'e' * 64}.tar.xz").write_bytes(
-            source_bytes
+        source_notice = self.root / "source-notice.txt"
+        source_notice.write_text("FFmpeg dependency license", encoding="utf-8")
+        ffmpeg_source_archive = (
+            recipe / ".cache" / "downloads" / f"10-test_{'e' * 64}.tar.xz"
         )
-        (recipe / ".cache" / "downloads" / "10-test.tar.xz").write_bytes(
-            source_bytes
-        )
+        with tarfile.open(ffmpeg_source_archive, "w:xz") as archive:
+            archive.add(source_notice, arcname="test-dependency/LICENSE")
+        source_bytes = ffmpeg_source_archive.read_bytes()
+        (recipe / ".cache" / "downloads" / "10-test.tar.xz").write_bytes(source_bytes)
 
         ffmpeg_output = self.ffmpeg / "artifacts" / "ffmpeg-output"
         ffmpeg_bin = ffmpeg_output / "bin"
@@ -116,14 +118,48 @@ class SourceBundleCandidateTests(unittest.TestCase):
 
         self.msix_artifact = self.root / "msix-artifact"
         self.msix_artifact.mkdir()
+        self.ffmpeg_notice_candidates = self.root / "ffmpeg-notice-candidates"
+        subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(ROOT / "packaging" / "collect_source_notice_candidates.py"),
+                "--archives-dir",
+                str(recipe / ".cache" / "downloads"),
+                "--output-dir",
+                str(self.ffmpeg_notice_candidates),
+                "--component",
+                "ffmpeg",
+                "--hashed-inputs-only",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
         self.msix = self.msix_artifact / "KielPlay-1.0.0.0-x64.msix"
-        self.msix.write_bytes(b"validation package")
+        with zipfile.ZipFile(self.msix, "w") as package:
+            package.write(
+                ffmpeg_output / "LICENSE.txt",
+                "licenses/FFmpeg/LICENSE.txt",
+            )
+            for root, prefix in (
+                (self.ffmpeg_notice_candidates, "licenses/FFmpeg-Contrib-Candidates"),
+                (notices, "licenses/VLC-Contrib-Candidates"),
+            ):
+                for file in root.rglob("*"):
+                    if file.is_file():
+                        package.write(
+                            file,
+                            f"{prefix}/{file.relative_to(root).as_posix()}",
+                        )
         msix_hash = hashlib.sha256(self.msix.read_bytes()).hexdigest()
         (self.msix_artifact / "MSIX-RUNTIME-VERIFICATION.txt").write_text(
             "Validation-only MSIX media runtime verification\n"
             f"MSIX SHA-256: {msix_hash}\n"
             "FFmpeg source workflow run: 101\n"
             "VLC source workflow run: 202\n"
+            "FFmpeg license file hash-verified: 1\n"
+            "FFmpeg notice-candidate files hash-verified: 3\n"
             "VLC notice-candidate files hash-verified: 3\n",
             encoding="utf-8",
         )
@@ -223,6 +259,25 @@ class SourceBundleCandidateTests(unittest.TestCase):
             self.assertIn(
                 root + "build-inputs/vlc/vlc-contrib-notices/README.txt",
                 names,
+            )
+            self.assertIn(
+                root
+                + "build-inputs/ffmpeg/ffmpeg-source-notice-candidates/"
+                + "FFMPEG-SOURCE-NOTICE-CANDIDATES.csv",
+                names,
+            )
+            ffmpeg_notice_file = next(
+                name
+                for name in names
+                if name.startswith(
+                    root
+                    + "build-inputs/ffmpeg/ffmpeg-source-notice-candidates/files/"
+                )
+                and name.endswith("/LICENSE")
+            )
+            self.assertEqual(
+                archive.read(ffmpeg_notice_file),
+                b"FFmpeg dependency license",
             )
             self.assertIn(root + "build-inputs/vlc/vlc-build.log", names)
             self.assertIn(root + "build-inputs/vlc/VLC-PACKAGING.txt", names)

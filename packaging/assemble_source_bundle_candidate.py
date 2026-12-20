@@ -14,6 +14,8 @@ from prepare_media_artifact import (
     sha256,
     verify_build_manifest,
 )
+from collect_source_notice_candidates import collect_notice_candidates
+from verify_msix_media import verify_ffmpeg_license, verify_notice_candidates
 
 
 VERSION = "1.0.0.0"
@@ -187,7 +189,13 @@ def collect_ffmpeg(
     build_log = find_unique_file(artifact_root, "ffmpeg-build.log")
     copy_file(build_log, ffmpeg_root / "ffmpeg-build.log")
 
-    return ffmpeg_revision, included_count, len(build_manifest)
+    notice_count = collect_notice_candidates(
+        download_cache,
+        ffmpeg_root / "ffmpeg-source-notice-candidates",
+        "ffmpeg",
+        hashed_inputs_only=True,
+    )
+    return ffmpeg_revision, included_count, len(build_manifest), notice_count
 
 
 def collect_vlc(
@@ -241,6 +249,14 @@ def read_msix_identity(
         raise RuntimeError("The MSIX verification report references a different FFmpeg run.")
     if f"VLC source workflow run: {expected_vlc_run}" not in report:
         raise RuntimeError("The MSIX verification report references a different VLC run.")
+    if "FFmpeg license file hash-verified: 1" not in report:
+        raise RuntimeError(
+            "The MSIX verification report does not verify the FFmpeg license."
+        )
+    if "FFmpeg notice-candidate files hash-verified: " not in report:
+        raise RuntimeError(
+            "The MSIX verification report does not verify FFmpeg notice candidates."
+        )
     if "VLC notice-candidate files hash-verified: " not in report:
         raise RuntimeError(
             "The MSIX verification report does not verify the VLC notice candidates."
@@ -264,6 +280,7 @@ def write_candidate_readme(
     vlc_revision: str,
     msix_hash: str,
     ffmpeg_cache_count: int,
+    ffmpeg_notice_count: int,
     ffmpeg_manifest_count: int,
     vlc_manifest_count: int,
     vlc_plugin_count: int,
@@ -289,6 +306,7 @@ FFmpeg builder repository commit: {ffmpeg_builder_commit}
 FFmpeg builder repository source revision: {ffmpeg_recipe_revision}
 FFmpeg source commit: {ffmpeg_revision}
 FFmpeg source cache objects retained: {ffmpeg_cache_count}
+FFmpeg source notice candidates included: {ffmpeg_notice_count}
 FFmpeg build manifest entries verified: {ffmpeg_manifest_count}
 FFmpeg workflow artifact digest: {ffmpeg_artifact_digest}
 VLC source workflow run: {vlc_run}
@@ -316,16 +334,17 @@ the original build artifacts during candidate assembly.
 
 FFmpeg build materials include the pinned recipe, downloaded source-cache
 archives, FFmpeg source, generated configuration, crosstool-ng source and
-inputs, and build-environment records. Duplicate non-hash aliases are stored
-once and recorded in DOWNLOAD-CACHE-MAP.csv. To reuse the
+inputs, build-environment records, and the extracted source notice candidates.
+Duplicate non-hash aliases are stored once and recorded in
+DOWNLOAD-CACHE-MAP.csv. To reuse the
 downloaded inputs with the build recipe, copy the files from download-cache
 into recipe/.cache/downloads and run the recipe's download.sh; it recreates
 the stage aliases from the retained hash-named archives.
 
 VLC build materials include the pinned VLC source, fetched contrib source
 inputs, generated build configuration, build provenance and toolchain records,
-and the collected candidate notice corpus. The candidate notice corpus is
-over-inclusive and is not a determination that every included notice applies.
+and the collected candidate notice corpus. Both FFmpeg and VLC candidate
+notice sets are over-inclusive and do not determine which notices apply.
 
 This candidate has no public URL and no public-availability period. No source
 offer is made by this archive.
@@ -424,9 +443,13 @@ def main() -> None:
             builders_root / args.vlc_builder_source_archive.name,
         )
 
-        ffmpeg_revision, cache_count, ffmpeg_manifest_count = collect_ffmpeg(
-            args.ffmpeg_artifact_root.resolve(strict=True),
-            candidate_root,
+        (
+            ffmpeg_revision,
+            cache_count,
+            ffmpeg_manifest_count,
+            ffmpeg_notice_count,
+        ) = collect_ffmpeg(
+            args.ffmpeg_artifact_root.resolve(strict=True), candidate_root
         )
         recipe_revision = find_unique_file(
             args.ffmpeg_artifact_root.resolve(strict=True), "RECIPE_REVISION"
@@ -435,11 +458,34 @@ def main() -> None:
             args.vlc_artifact_root.resolve(strict=True),
             candidate_root,
         )
-        _, msix_hash, verification, validation_only = read_msix_identity(
+        msix, msix_hash, verification, validation_only = read_msix_identity(
             args.msix_artifact_root.resolve(strict=True),
             args.ffmpeg_run_id,
             args.vlc_run_id,
         )
+        with zipfile.ZipFile(msix) as package:
+            verify_ffmpeg_license(
+                package,
+                candidate_root / "build-inputs" / "ffmpeg" / "LICENSE.txt",
+            )
+            verify_notice_candidates(
+                package,
+                candidate_root
+                / "build-inputs"
+                / "ffmpeg"
+                / "ffmpeg-source-notice-candidates",
+                "licenses/FFmpeg-Contrib-Candidates/",
+                "FFmpeg",
+            )
+            verify_notice_candidates(
+                package,
+                candidate_root
+                / "build-inputs"
+                / "vlc"
+                / "vlc-contrib-notices",
+                "licenses/VLC-Contrib-Candidates/",
+                "VLC",
+            )
         evidence = candidate_root / "evidence"
         copy_file(verification, evidence / verification.name)
         copy_file(validation_only, evidence / validation_only.name)
@@ -456,6 +502,7 @@ def main() -> None:
             vlc_revision=vlc_revision,
             msix_hash=msix_hash,
             ffmpeg_cache_count=cache_count,
+            ffmpeg_notice_count=ffmpeg_notice_count,
             ffmpeg_manifest_count=ffmpeg_manifest_count,
             vlc_manifest_count=vlc_manifest_count,
             vlc_plugin_count=vlc_plugin_count,

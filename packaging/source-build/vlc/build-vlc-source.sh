@@ -121,9 +121,10 @@ fi
 tar --dereference --sort=name --mtime='@0' --owner=0 --group=0 \
     --numeric-owner -czf "$output_dir/vlc-contrib-source-inputs.tar.gz" \
     -C "$source_dir" contrib/tarballs
-python3 "$recipe_dir/collect-contrib-notices.py" \
-    --tarballs-dir "$tarball_dir" \
-    --output-dir "$output_dir/vlc-contrib-notices"
+python3 "$recipe_dir/../../collect_source_notice_candidates.py" \
+    --archives-dir "$tarball_dir" \
+    --output-dir "$output_dir/vlc-contrib-notices" \
+    --component vlc
 (
     cd "$source_dir"
     find -L contrib/tarballs -type f -print0 |

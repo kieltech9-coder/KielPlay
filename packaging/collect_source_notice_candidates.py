@@ -4,7 +4,7 @@ import hashlib
 import re
 import tarfile
 import zipfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 
 NOTICE_NAME = re.compile(
@@ -12,11 +12,19 @@ NOTICE_NAME = re.compile(
     re.IGNORECASE,
 )
 ARCHIVE_SUFFIXES = (".tar.gz", ".tar.bz2", ".tar.xz", ".tgz", ".zip")
+HASHED_TAR_XZ = re.compile(r"_[0-9a-f]{64}\.tar\.xz$", re.IGNORECASE)
 
 
 def safe_member_path(name: str) -> Path | None:
-    normalized = PurePosixPath(name.replace("\\", "/"))
-    if normalized.is_absolute() or ".." in normalized.parts:
+    normalized_name = name.replace("\\", "/")
+    normalized = PurePosixPath(normalized_name)
+    windows_path = PureWindowsPath(normalized_name)
+    if (
+        normalized.is_absolute()
+        or windows_path.is_absolute()
+        or windows_path.drive
+        or ".." in normalized.parts
+    ):
         return None
     parts = [part for part in normalized.parts if part not in ("", ".")]
     if not parts:
@@ -41,33 +49,42 @@ def archive_members(archive: Path):
                     yield member.filename, member.file_size, source.open(member)
         return
 
-    raise ValueError(f"Unsupported contrib source archive: {archive.name}")
+    raise ValueError(f"Unsupported source archive: {archive.name}")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--tarballs-dir", type=Path, required=True)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    args = parser.parse_args()
+def collect_notice_candidates(
+    archives_dir: Path,
+    output_dir: Path,
+    component: str,
+    hashed_inputs_only: bool = False,
+) -> int:
+    archives_dir = archives_dir.resolve(strict=True)
+    output_dir = output_dir.resolve()
+    files_dir = output_dir / "files"
+    files_dir.mkdir(parents=True, exist_ok=True)
 
-    tarballs_dir = args.tarballs_dir.resolve(strict=True)
-    output_dir = args.output_dir.resolve()
-    notices_dir = output_dir / "files"
-    notices_dir.mkdir(parents=True, exist_ok=True)
-
-    inputs = sorted(path for path in tarballs_dir.rglob("*") if path.is_file())
-    archives = [
-        path
-        for path in inputs
-        if path.name.lower().endswith(ARCHIVE_SUFFIXES)
+    inputs = sorted(path for path in archives_dir.rglob("*") if path.is_file())
+    supported = [
+        path for path in inputs if path.name.lower().endswith(ARCHIVE_SUFFIXES)
     ]
+    archives = (
+        [path for path in supported if HASHED_TAR_XZ.search(path.name)]
+        if hashed_inputs_only
+        else supported
+    )
     if not archives:
         raise FileNotFoundError(
-            f"No supported contrib source archives found in {tarballs_dir}"
+            f"No supported source archives found in {archives_dir}"
         )
     skipped_inputs = len(inputs) - len(archives)
+    component_title = component.upper()
+    index_name = (
+        "VLC-CONTRIB-NOTICE-CANDIDATES.csv"
+        if component == "vlc"
+        else "FFMPEG-SOURCE-NOTICE-CANDIDATES.csv"
+    )
 
-    index_path = output_dir / "VLC-CONTRIB-NOTICE-CANDIDATES.csv"
+    index_path = output_dir / index_name
     notice_count = 0
     with index_path.open("w", newline="", encoding="utf-8") as index_file:
         writer = csv.writer(index_file)
@@ -82,7 +99,7 @@ def main() -> None:
         )
 
         for archive in archives:
-            archive_identity = archive.relative_to(tarballs_dir).as_posix()
+            archive_identity = archive.relative_to(archives_dir).as_posix()
             archive_key = hashlib.sha256(
                 archive_identity.encode("utf-8")
             ).hexdigest()[:12]
@@ -117,14 +134,14 @@ def main() -> None:
 
     if notice_count == 0:
         raise RuntimeError(
-            f"No license or notice files found in {len(archives)} contrib inputs"
+            f"No license or notice files found in {len(archives)} source archives"
         )
 
     (output_dir / "README.txt").write_text(
-        "Candidate notice files extracted from the contrib source archives "
-        "fetched by this VLC build.\n"
+        f"Candidate notice files extracted from source archives fetched by this "
+        f"{component_title} build.\n"
         f"Scanned source archives: {len(archives)}\n"
-        f"Skipped loose contrib inputs: {skipped_inputs}\n"
+        f"Skipped other inputs: {skipped_inputs}\n"
         f"Collected files: {notice_count}\n"
         "This set is intentionally inclusive. Confirm the built runtime's "
         "module and dependency closure before treating it as the final "
@@ -132,9 +149,25 @@ def main() -> None:
         encoding="utf-8",
     )
     print(
-        f"Scanned {len(archives)} source archives; "
-        f"skipped {skipped_inputs} loose inputs; "
+        f"Scanned {len(archives)} {component_title} source archives; "
+        f"skipped {skipped_inputs} other inputs; "
         f"collected {notice_count} candidate notice files."
+    )
+    return notice_count
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--archives-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--component", choices=("ffmpeg", "vlc"), required=True)
+    parser.add_argument("--hashed-inputs-only", action="store_true")
+    args = parser.parse_args()
+    collect_notice_candidates(
+        args.archives_dir,
+        args.output_dir,
+        args.component,
+        args.hashed_inputs_only,
     )
 
 

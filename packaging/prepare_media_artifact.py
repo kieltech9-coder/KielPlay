@@ -5,6 +5,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from collect_source_notice_candidates import collect_notice_candidates
+
 
 def verify_build_manifest(root: Path) -> set[Path]:
     manifest = root / "SHA256SUMS"
@@ -104,6 +106,25 @@ def find_vlc_notices(artifact_root: Path) -> Path:
     return candidates[0]
 
 
+def find_ffmpeg_download_cache(artifact_root: Path) -> Path:
+    recipes = [
+        path.parent
+        for path in artifact_root.rglob("RECIPE_REVISION")
+        if path.is_file()
+    ]
+    if len(recipes) != 1:
+        raise RuntimeError(
+            "Expected one FFmpeg recipe directory in the source artifact; "
+            f"found {len(recipes)}."
+        )
+    cache = recipes[0] / ".cache" / "downloads"
+    if not cache.is_dir():
+        raise FileNotFoundError(
+            f"FFmpeg source artifact is missing its download cache: {cache}"
+        )
+    return cache
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as source:
@@ -112,7 +133,11 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def prepare_ffmpeg(artifact_root: Path, output_dir: Path) -> None:
+def prepare_ffmpeg(
+    artifact_root: Path,
+    output_dir: Path,
+    notices_output_dir: Path,
+) -> None:
     build_root, bin_dir = find_ffmpeg_root(artifact_root)
     manifest_entries = verify_build_manifest(build_root)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -143,12 +168,18 @@ def prepare_ffmpeg(artifact_root: Path, output_dir: Path) -> None:
         shutil.copy2(source, output_bin / source.name)
     shutil.copy2(build_root / "LICENSE.txt", output_dir / "LICENSE.txt")
     write_runtime_manifest(output_dir)
+    collect_notice_candidates(
+        find_ffmpeg_download_cache(artifact_root),
+        notices_output_dir,
+        "ffmpeg",
+        hashed_inputs_only=True,
+    )
 
 
 def prepare_vlc(
     artifact_root: Path,
     output_dir: Path,
-    notices_output_dir: Path | None = None,
+    notices_output_dir: Path,
 ) -> None:
     runtime = find_vlc_runtime(artifact_root)
     build_root = runtime.parent
@@ -165,14 +196,13 @@ def prepare_vlc(
     ):
         raise RuntimeError("The VLC runtime unexpectedly contains browser plugin DLLs.")
     shutil.copytree(runtime, output_dir)
-    if notices_output_dir is not None:
-        notices = find_vlc_notices(artifact_root)
-        require_manifest_entries(
-            build_root,
-            [path for path in notices.rglob("*") if path.is_file()],
-            manifest_entries,
-        )
-        shutil.copytree(notices, notices_output_dir)
+    notices = find_vlc_notices(artifact_root)
+    require_manifest_entries(
+        build_root,
+        [path for path in notices.rglob("*") if path.is_file()],
+        manifest_entries,
+    )
+    shutil.copytree(notices, notices_output_dir)
 
 
 def write_runtime_manifest(root: Path) -> None:
@@ -194,28 +224,20 @@ def main() -> None:
     parser.add_argument("--component", choices=("ffmpeg", "vlc"), required=True)
     parser.add_argument("--artifact-root", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--notices-output-dir", type=Path)
+    parser.add_argument("--notices-output-dir", type=Path, required=True)
     args = parser.parse_args()
 
-    if args.notices_output_dir is not None and args.component != "vlc":
-        raise RuntimeError("--notices-output-dir is only valid for VLC artifacts.")
     artifact_root = args.artifact_root.resolve(strict=True)
     output_dir = args.output_dir.resolve()
     if output_dir.exists() and any(output_dir.iterdir()):
         raise FileExistsError(f"Refusing to overwrite staged runtime: {output_dir}")
-    notices_output_dir = (
-        args.notices_output_dir.resolve() if args.notices_output_dir else None
-    )
-    if (
-        notices_output_dir is not None
-        and notices_output_dir.exists()
-        and any(notices_output_dir.iterdir())
-    ):
+    notices_output_dir = args.notices_output_dir.resolve()
+    if notices_output_dir.exists() and any(notices_output_dir.iterdir()):
         raise FileExistsError(
-            f"Refusing to overwrite staged VLC notices: {notices_output_dir}"
+            f"Refusing to overwrite staged notice candidates: {notices_output_dir}"
         )
     if args.component == "ffmpeg":
-        prepare_ffmpeg(artifact_root, output_dir)
+        prepare_ffmpeg(artifact_root, output_dir, notices_output_dir)
     else:
         prepare_vlc(artifact_root, output_dir, notices_output_dir)
     print(f"Prepared {args.component} runtime at {output_dir}")
