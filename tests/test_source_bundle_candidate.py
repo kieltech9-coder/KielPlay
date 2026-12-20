@@ -68,12 +68,12 @@ class SourceBundleCandidateTests(unittest.TestCase):
         materials = ffmpeg_output / "build-materials"
         config = materials / "ffmpeg-config"
         config.mkdir(parents=True)
-        for filename in (
-            "ffmpeg-source.tar.gz",
-            "crosstool-ng-source.tar.gz",
-            "crosstool-ng-inputs.tar.gz",
-        ):
+        for filename in ("crosstool-ng-source.tar.gz", "crosstool-ng-inputs.tar.gz"):
             (materials / filename).write_bytes(filename.encode())
+        ffmpeg_root_license = self.root / "ffmpeg-root-license.txt"
+        ffmpeg_root_license.write_text("FFmpeg GPL license", encoding="utf-8")
+        with tarfile.open(materials / "ffmpeg-source.tar.gz", "w:gz") as archive:
+            archive.add(ffmpeg_root_license, arcname="FFmpeg/COPYING.GPLv3")
         for filename in (
             "build-environment-packages.txt",
             "build-environment-versions.txt",
@@ -108,9 +108,9 @@ class SourceBundleCandidateTests(unittest.TestCase):
         (self.vlc / "VLC-TOOLCHAIN.txt").write_text("toolchain", encoding="utf-8")
         (self.vlc / "vlc-contrib-source-inputs.tar.gz").write_bytes(b"contrib sources")
         (self.vlc / "vlc-generated-build-config.tar.gz").write_bytes(b"config")
-        notices = self.vlc / "vlc-contrib-notices"
+        notices = self.vlc / "vlc-source-notices"
         (notices / "files").mkdir(parents=True)
-        (notices / "VLC-CONTRIB-NOTICE-CANDIDATES.csv").write_text(
+        (notices / "VLC-SOURCE-NOTICE-CANDIDATES.csv").write_text(
             "source_archive,sha256\n", encoding="utf-8"
         )
         (notices / "README.txt").write_text("candidate notices", encoding="utf-8")
@@ -130,7 +130,8 @@ class SourceBundleCandidateTests(unittest.TestCase):
                 str(self.ffmpeg_notice_candidates),
                 "--component",
                 "ffmpeg",
-                "--hashed-inputs-only",
+                "--additional-archive",
+                str(materials / "ffmpeg-source.tar.gz"),
             ],
             check=True,
             capture_output=True,
@@ -143,8 +144,8 @@ class SourceBundleCandidateTests(unittest.TestCase):
                 "licenses/FFmpeg/LICENSE.txt",
             )
             for root, prefix in (
-                (self.ffmpeg_notice_candidates, "licenses/FFmpeg-Contrib-Candidates"),
-                (notices, "licenses/VLC-Contrib-Candidates"),
+                (self.ffmpeg_notice_candidates, "licenses/FFmpeg-Source-Candidates"),
+                (notices, "licenses/VLC-Source-Candidates"),
             ):
                 for file in root.rglob("*"):
                     if file.is_file():
@@ -257,7 +258,7 @@ class SourceBundleCandidateTests(unittest.TestCase):
             ).decode()
             self.assertIn("duplicate-content", cache_map)
             self.assertIn(
-                root + "build-inputs/vlc/vlc-contrib-notices/README.txt",
+                root + "build-inputs/vlc/vlc-source-notices/README.txt",
                 names,
             )
             self.assertIn(
@@ -266,6 +267,16 @@ class SourceBundleCandidateTests(unittest.TestCase):
                 + "FFMPEG-SOURCE-NOTICE-CANDIDATES.csv",
                 names,
             )
+            root_license = next(
+                name
+                for name in names
+                if name.startswith(
+                    root
+                    + "build-inputs/ffmpeg/ffmpeg-source-notice-candidates/files/"
+                )
+                and name.endswith("/COPYING.GPLv3")
+            )
+            self.assertEqual(archive.read(root_license), b"FFmpeg GPL license")
             ffmpeg_notice_file = next(
                 name
                 for name in names

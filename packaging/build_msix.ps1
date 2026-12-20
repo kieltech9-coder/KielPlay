@@ -10,10 +10,10 @@ param(
     [string]$NodeExecutablePath,
 
     [Parameter(Mandatory = $true)]
-    [string]$FfmpegContribNoticesDirectory,
+    [string]$FfmpegSourceNoticesDirectory,
 
     [Parameter(Mandatory = $true)]
-    [string]$VlcContribNoticesDirectory,
+    [string]$VlcSourceNoticesDirectory,
 
     [string]$MakeAppxPath,
 
@@ -33,25 +33,25 @@ if (-not $OutputDirectory) {
 $VlcRuntimeDirectory = (Resolve-Path -LiteralPath $VlcRuntimeDirectory).Path
 $FfmpegBinDirectory = (Resolve-Path -LiteralPath $FfmpegBinDirectory).Path
 $NodeExecutablePath = (Resolve-Path -LiteralPath $NodeExecutablePath).Path
-$FfmpegContribNoticesDirectory = (
-    Resolve-Path -LiteralPath $FfmpegContribNoticesDirectory
+$FfmpegSourceNoticesDirectory = (
+    Resolve-Path -LiteralPath $FfmpegSourceNoticesDirectory
 ).Path
-$VlcContribNoticesDirectory = (
-    Resolve-Path -LiteralPath $VlcContribNoticesDirectory
+$VlcSourceNoticesDirectory = (
+    Resolve-Path -LiteralPath $VlcSourceNoticesDirectory
 ).Path
 foreach ($noticeFile in @(
-    (Join-Path $FfmpegContribNoticesDirectory "README.txt"),
-    (Join-Path $FfmpegContribNoticesDirectory "FFMPEG-SOURCE-NOTICE-CANDIDATES.csv"),
-    (Join-Path $FfmpegContribNoticesDirectory "files")
+    (Join-Path $FfmpegSourceNoticesDirectory "README.txt"),
+    (Join-Path $FfmpegSourceNoticesDirectory "FFMPEG-SOURCE-NOTICE-CANDIDATES.csv"),
+    (Join-Path $FfmpegSourceNoticesDirectory "files")
 )) {
     if (-not (Test-Path -LiteralPath $noticeFile)) {
         throw "Required FFmpeg notice-candidate input is missing: $noticeFile"
     }
 }
 foreach ($noticeFile in @(
-    (Join-Path $VlcContribNoticesDirectory "README.txt"),
-    (Join-Path $VlcContribNoticesDirectory "VLC-CONTRIB-NOTICE-CANDIDATES.csv"),
-    (Join-Path $VlcContribNoticesDirectory "files")
+    (Join-Path $VlcSourceNoticesDirectory "README.txt"),
+    (Join-Path $VlcSourceNoticesDirectory "VLC-SOURCE-NOTICE-CANDIDATES.csv"),
+    (Join-Path $VlcSourceNoticesDirectory "files")
 )) {
     if (-not (Test-Path -LiteralPath $noticeFile)) {
         throw "Required VLC notice-candidate input is missing: $noticeFile"
@@ -261,14 +261,14 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "THIRD_PARTY_NOTICES.txt") `
         -Destination $packageDirectory
     $ffmpegNoticeDestination = Join-Path `
-        $packageDirectory "licenses\FFmpeg-Contrib-Candidates"
+        $packageDirectory "licenses\FFmpeg-Source-Candidates"
     New-Item -ItemType Directory -Path $ffmpegNoticeDestination -Force | Out-Null
-    Copy-Item -Path (Join-Path $FfmpegContribNoticesDirectory "*") `
+    Copy-Item -Path (Join-Path $FfmpegSourceNoticesDirectory "*") `
         -Destination $ffmpegNoticeDestination -Recurse -Force
     $vlcNoticeDestination = Join-Path `
-        $packageDirectory "licenses\VLC-Contrib-Candidates"
+        $packageDirectory "licenses\VLC-Source-Candidates"
     New-Item -ItemType Directory -Path $vlcNoticeDestination -Force | Out-Null
-    Copy-Item -Path (Join-Path $VlcContribNoticesDirectory "*") `
+    Copy-Item -Path (Join-Path $VlcSourceNoticesDirectory "*") `
         -Destination $vlcNoticeDestination -Recurse -Force
     Copy-Item -LiteralPath $manifestPath `
         -Destination (Join-Path $packageDirectory "AppxManifest.xml")
@@ -318,10 +318,10 @@ try {
         }
     }
     foreach ($requiredNoticeFile in @(
-        "licenses\FFmpeg-Contrib-Candidates\README.txt",
-        "licenses\FFmpeg-Contrib-Candidates\FFMPEG-SOURCE-NOTICE-CANDIDATES.csv",
-        "licenses\VLC-Contrib-Candidates\README.txt",
-        "licenses\VLC-Contrib-Candidates\VLC-CONTRIB-NOTICE-CANDIDATES.csv"
+        "licenses\FFmpeg-Source-Candidates\README.txt",
+        "licenses\FFmpeg-Source-Candidates\FFMPEG-SOURCE-NOTICE-CANDIDATES.csv",
+        "licenses\VLC-Source-Candidates\README.txt",
+        "licenses\VLC-Source-Candidates\VLC-SOURCE-NOTICE-CANDIDATES.csv"
     )) {
         if (-not (Test-Path -LiteralPath (Join-Path $verificationDirectory $requiredNoticeFile))) {
             throw "Required notice-candidate file is missing from the MSIX: $requiredNoticeFile"

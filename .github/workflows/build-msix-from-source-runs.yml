@@ -206,8 +206,8 @@ jobs:
           & .\packaging\build_msix.ps1 `
             -VlcRuntimeDirectory $vlcRuntime `
             -FfmpegBinDirectory $ffmpegBin `
-            -FfmpegContribNoticesDirectory $ffmpegNotices `
-            -VlcContribNoticesDirectory $vlcNotices `
+            -FfmpegSourceNoticesDirectory $ffmpegNotices `
+            -VlcSourceNoticesDirectory $vlcNotices `
             -NodeExecutablePath $node `
             -OutputDirectory $output
           if ($LASTEXITCODE -ne 0) {

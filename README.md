@@ -133,8 +133,8 @@ notice-candidate directories, and the Node.js v24.13.1 executable:
 .\packaging\build_msix.ps1 `
   -VlcRuntimeDirectory "C:\Program Files\VideoLAN\VLC" `
   -FfmpegBinDirectory "C:\path\to\ffmpeg\bin" `
-  -FfmpegContribNoticesDirectory "C:\path\to\ffmpeg-notice-candidates" `
-  -VlcContribNoticesDirectory "C:\path\to\vlc-contrib-notices" `
+  -FfmpegSourceNoticesDirectory "C:\path\to\ffmpeg-notice-candidates" `
+  -VlcSourceNoticesDirectory "C:\path\to\vlc-source-notices" `
   -NodeExecutablePath "C:\Program Files\nodejs\node.exe"
 ```
 
@@ -146,12 +146,12 @@ for KielPlay, not the display name alone. The pinned Node runtime is bundled
 with yt-dlp's default dependencies, including its EJS scripts, so YouTube
 extraction does not depend on users installing a JavaScript runtime or fetching
 challenge scripts separately.
-The source-build workflows collect notice candidates from the exact FFmpeg and
-VLC source inputs and the MSIX build requires both directories. They are
-included under `licenses\FFmpeg-Contrib-Candidates` and
-`licenses\VLC-Contrib-Candidates`. These overinclusive sets support review;
-their presence and hashes do not prove that every applicable notice has been
-identified.
+The source-build workflows collect notice candidates from the FFmpeg and VLC
+source trees and their retained dependency archives. The MSIX build requires
+both directories and includes them under `licenses\FFmpeg-Source-Candidates`
+and `licenses\VLC-Source-Candidates`. These overinclusive sets support review;
+their presence and hashes do not by themselves prove that every applicable
+notice has been identified.
 
 This is packaging groundwork, not a completed Store submission. The embedded
 player uses the installed Microsoft Edge WebView2 Evergreen Runtime; it is not

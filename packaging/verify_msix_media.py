@@ -167,13 +167,13 @@ def main() -> None:
         ffmpeg_notice_count = verify_notice_candidates(
             archive,
             ffmpeg_notices,
-            "licenses/FFmpeg-Contrib-Candidates/",
+            "licenses/FFmpeg-Source-Candidates/",
             "FFmpeg",
         )
         vlc_notice_count = verify_notice_candidates(
             archive,
             vlc_notices,
-            "licenses/VLC-Contrib-Candidates/",
+            "licenses/VLC-Source-Candidates/",
             "VLC",
         )
 

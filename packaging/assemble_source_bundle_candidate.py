@@ -193,7 +193,7 @@ def collect_ffmpeg(
         download_cache,
         ffmpeg_root / "ffmpeg-source-notice-candidates",
         "ffmpeg",
-        hashed_inputs_only=True,
+        (materials / "ffmpeg-source.tar.gz",),
     )
     return ffmpeg_revision, included_count, len(build_manifest), notice_count
 
@@ -223,10 +223,10 @@ def collect_vlc(
     config_archive = find_unique_file(artifact_root, "vlc-generated-build-config.tar.gz")
     copy_file(config_archive, vlc_root / config_archive.name)
     copy_file(build_root / "SHA256SUMS", vlc_root / "BUILD-OUTPUT-SHA256SUMS.txt")
-    contrib_notices = find_unique_file(artifact_root, "VLC-CONTRIB-NOTICE-CANDIDATES.csv")
+    contrib_notices = find_unique_file(artifact_root, "VLC-SOURCE-NOTICE-CANDIDATES.csv")
     copy_file(contrib_notices, vlc_root / contrib_notices.name)
-    notices_dir = find_unique_dir(artifact_root, "vlc-contrib-notices")
-    shutil.copytree(notices_dir, vlc_root / "vlc-contrib-notices", symlinks=False)
+    notices_dir = find_unique_dir(artifact_root, "vlc-source-notices")
+    shutil.copytree(notices_dir, vlc_root / "vlc-source-notices", symlinks=False)
 
     return revision, len(build_manifest), sum(
         1 for path in (runtime / "plugins").rglob("*.dll") if path.is_file()
@@ -474,7 +474,7 @@ def main() -> None:
                 / "build-inputs"
                 / "ffmpeg"
                 / "ffmpeg-source-notice-candidates",
-                "licenses/FFmpeg-Contrib-Candidates/",
+                "licenses/FFmpeg-Source-Candidates/",
                 "FFmpeg",
             )
             verify_notice_candidates(
@@ -482,8 +482,8 @@ def main() -> None:
                 candidate_root
                 / "build-inputs"
                 / "vlc"
-                / "vlc-contrib-notices",
-                "licenses/VLC-Contrib-Candidates/",
+                / "vlc-source-notices",
+                "licenses/VLC-Source-Candidates/",
                 "VLC",
             )
         evidence = candidate_root / "evidence"

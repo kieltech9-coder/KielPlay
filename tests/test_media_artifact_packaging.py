@@ -1,4 +1,5 @@
 import hashlib
+import io
 import subprocess
 import sys
 import tarfile
@@ -12,6 +13,7 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parents[1]
 PREPARE_SCRIPT = ROOT / "packaging" / "prepare_media_artifact.py"
 VERIFY_SCRIPT = ROOT / "packaging" / "verify_msix_media.py"
+COLLECT_SCRIPT = ROOT / "packaging" / "collect_source_notice_candidates.py"
 
 
 def write_build_manifest(root: Path) -> None:
@@ -48,6 +50,12 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             "FFmpeg license",
             encoding="utf-8",
         )
+        ffmpeg_source = self.ffmpeg_artifact / "build-materials" / "ffmpeg-source.tar.gz"
+        ffmpeg_source.parent.mkdir(parents=True)
+        ffmpeg_source_notice = self.root / "ffmpeg-source-license.txt"
+        ffmpeg_source_notice.write_text("FFmpeg source license", encoding="utf-8")
+        with tarfile.open(ffmpeg_source, "w:gz") as archive:
+            archive.add(ffmpeg_source_notice, arcname="ffmpeg/COPYING.GPLv3")
         write_build_manifest(self.ffmpeg_artifact)
         ffmpeg_recipe = (
             self.ffmpeg_artifact.parents[1]
@@ -86,14 +94,14 @@ class MediaArtifactPackagingTests(unittest.TestCase):
         localized_dir = self.vlc_source_runtime / "locale" / "ca@valencia" / "LC_MESSAGES"
         localized_dir.mkdir(parents=True)
         (localized_dir / "vlc.mo").write_bytes(b"localized catalog")
-        self.vlc_notices = self.vlc_artifact / "vlc-contrib-notices"
+        self.vlc_notices = self.vlc_artifact / "vlc-source-notices"
         notice_files = self.vlc_notices / "files" / "sample"
         notice_files.mkdir(parents=True)
         (self.vlc_notices / "README.txt").write_text(
             "Overinclusive candidate notices",
             encoding="utf-8",
         )
-        (self.vlc_notices / "VLC-CONTRIB-NOTICE-CANDIDATES.csv").write_text(
+        (self.vlc_notices / "VLC-SOURCE-NOTICE-CANDIDATES.csv").write_text(
             "source_archive,sha256\n",
             encoding="utf-8",
         )
@@ -168,7 +176,7 @@ class MediaArtifactPackagingTests(unittest.TestCase):
                         data = b"changed notice"
                     relative = file.relative_to(self.ffmpeg_notices_runtime).as_posix()
                     archive.writestr(
-                        f"licenses/FFmpeg-Contrib-Candidates/{quote(relative, safe='/')}",
+                        f"licenses/FFmpeg-Source-Candidates/{quote(relative, safe='/')}",
                         data,
                     )
             for file in self.vlc_runtime.rglob("*"):
@@ -188,7 +196,7 @@ class MediaArtifactPackagingTests(unittest.TestCase):
                         data = b"changed notice"
                     relative = file.relative_to(self.vlc_notices_runtime).as_posix()
                     archive.writestr(
-                        f"licenses/VLC-Contrib-Candidates/{quote(relative, safe='/')}",
+                        f"licenses/VLC-Source-Candidates/{quote(relative, safe='/')}",
                         data,
                     )
 
@@ -199,6 +207,12 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             {"ffmpeg.exe", "ffprobe.exe", "avcodec.dll"},
         )
         self.assertTrue((self.ffmpeg_runtime / "LICENSE.txt").is_file())
+        self.assertTrue(
+            any(
+                path.name == "COPYING.GPLv3"
+                for path in self.ffmpeg_notices_runtime.rglob("*")
+            )
+        )
         ffmpeg_notice_files = list(
             (self.ffmpeg_notices_runtime / "files").rglob("LICENSE")
         )
@@ -238,7 +252,7 @@ class MediaArtifactPackagingTests(unittest.TestCase):
         report = evidence.read_text(encoding="utf-8")
         self.assertIn("FFmpeg runtime files hash-verified: 3", report)
         self.assertIn("FFmpeg license file hash-verified: 1", report)
-        self.assertIn("FFmpeg notice-candidate files hash-verified: 3", report)
+        self.assertIn("FFmpeg notice-candidate files hash-verified: 4", report)
         self.assertIn("VLC runtime files hash-verified: 5", report)
         self.assertIn("VLC notice-candidate files hash-verified: 3", report)
 
@@ -347,6 +361,67 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             expected=1,
         )
         self.assertIn("FFmpeg notice-candidate file hash mismatch", result.stderr)
+
+    def test_notice_collector_scans_additional_sources_and_aliases(self) -> None:
+        archives = self.root / "vlc-source-inputs"
+        archives.mkdir()
+        dependency_archive = archives / "dependency.tar.gz"
+        with tarfile.open(dependency_archive, "w:gz") as archive:
+            data = b"dependency license"
+            member = tarfile.TarInfo("dependency/LICENSE")
+            member.size = len(data)
+            archive.addfile(member, io.BytesIO(data))
+        (archives / "dependency-alias.tar.gz").write_bytes(
+            dependency_archive.read_bytes()
+        )
+
+        vlc_source = self.root / "vlc-source.tar.gz"
+        with tarfile.open(vlc_source, "w:gz") as archive:
+            for name, data in (
+                ("vlc/COPYING.LIB", b"LGPL license"),
+                ("vlc/COPYING3", b"GPLv3 license"),
+                ("vlc/UNLICENSE", b"Unlicense"),
+                ("vlc/docs/third_party/license-qt.txt", b"Qt license"),
+            ):
+                member = tarfile.TarInfo(name)
+                member.size = len(data)
+                archive.addfile(member, io.BytesIO(data))
+
+        output = self.root / "vlc-source-notices"
+        self._run(
+            sys.executable,
+            "-B",
+            str(COLLECT_SCRIPT),
+            "--archives-dir",
+            str(archives),
+            "--output-dir",
+            str(output),
+            "--component",
+            "vlc",
+            "--additional-archive",
+            str(vlc_source),
+        )
+        index = (output / "VLC-SOURCE-NOTICE-CANDIDATES.csv").read_text(
+            encoding="utf-8"
+        )
+        readme = (output / "README.txt").read_text(encoding="utf-8")
+        self.assertIn("additional/vlc-source.tar.gz", index)
+        self.assertIn("Duplicate archive contents skipped: 1", readme)
+        self.assertIn("Scanned unique source archives: 2", readme)
+        self.assertEqual(
+            {
+                path.name
+                for path in (output / "files").rglob("*")
+                if path.is_file()
+            },
+            {
+                "LICENSE",
+                "COPYING.LIB",
+                "COPYING3",
+                "UNLICENSE",
+                "license-qt.txt",
+            },
+        )
 
 
 if __name__ == "__main__":

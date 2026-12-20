@@ -92,10 +92,10 @@ def find_vlc_runtime(artifact_root: Path) -> Path:
 def find_vlc_notices(artifact_root: Path) -> Path:
     candidates = [
         path
-        for path in artifact_root.rglob("vlc-contrib-notices")
+        for path in artifact_root.rglob("vlc-source-notices")
         if path.is_dir()
         and (path / "README.txt").is_file()
-        and (path / "VLC-CONTRIB-NOTICE-CANDIDATES.csv").is_file()
+        and (path / "VLC-SOURCE-NOTICE-CANDIDATES.csv").is_file()
         and (path / "files").is_dir()
     ]
     if len(candidates) != 1:
@@ -161,7 +161,11 @@ def prepare_ffmpeg(
 
     require_manifest_entries(
         build_root,
-        [build_root / "LICENSE.txt", *selected],
+        [
+            build_root / "LICENSE.txt",
+            build_root / "build-materials" / "ffmpeg-source.tar.gz",
+            *selected,
+        ],
         manifest_entries,
     )
     for source in selected:
@@ -172,7 +176,7 @@ def prepare_ffmpeg(
         find_ffmpeg_download_cache(artifact_root),
         notices_output_dir,
         "ffmpeg",
-        hashed_inputs_only=True,
+        (build_root / "build-materials" / "ffmpeg-source.tar.gz",),
     )
 
 

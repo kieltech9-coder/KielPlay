@@ -8,7 +8,9 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 
 
 NOTICE_NAME = re.compile(
-    r"^(?:LICENSE|LICENCE|COPYING|NOTICE|COPYRIGHT|PATENTS)(?:$|[._ -].*)",
+    r"(?:^|[._ -])"
+    r"(?:LICENSES?|LICENCES?|LICENSING|COPYING|NOTICE|COPYRIGHT|PATENTS?|UNLICENSE|LEGAL)"
+    r"(?:$|[._ -]|\d)",
     re.IGNORECASE,
 )
 ARCHIVE_SUFFIXES = (".tar.gz", ".tar.bz2", ".tar.xz", ".tgz", ".zip")
@@ -52,11 +54,19 @@ def archive_members(archive: Path):
     raise ValueError(f"Unsupported source archive: {archive.name}")
 
 
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        while chunk := source.read(1024 * 1024):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def collect_notice_candidates(
     archives_dir: Path,
     output_dir: Path,
     component: str,
-    hashed_inputs_only: bool = False,
+    additional_archives: tuple[Path, ...] = (),
 ) -> int:
     archives_dir = archives_dir.resolve(strict=True)
     output_dir = output_dir.resolve()
@@ -67,25 +77,39 @@ def collect_notice_candidates(
     supported = [
         path for path in inputs if path.name.lower().endswith(ARCHIVE_SUFFIXES)
     ]
-    archives = (
-        [path for path in supported if HASHED_TAR_XZ.search(path.name)]
-        if hashed_inputs_only
-        else supported
+    skipped_inputs = len(inputs) - len(supported)
+    supported.sort(
+        key=lambda path: (
+            0 if HASHED_TAR_XZ.search(path.name) else 1,
+            path.as_posix(),
+        )
     )
+    archives = [
+        (path, path.relative_to(archives_dir).as_posix()) for path in supported
+    ]
+    for path in additional_archives:
+        resolved = path.resolve(strict=True)
+        if (
+            not resolved.is_file()
+            or not resolved.name.lower().endswith(ARCHIVE_SUFFIXES)
+        ):
+            raise ValueError(f"Unsupported additional source archive: {path}")
+        archives.append((resolved, f"additional/{resolved.name}"))
     if not archives:
         raise FileNotFoundError(
             f"No supported source archives found in {archives_dir}"
         )
-    skipped_inputs = len(inputs) - len(archives)
     component_title = component.upper()
     index_name = (
-        "VLC-CONTRIB-NOTICE-CANDIDATES.csv"
+        "VLC-SOURCE-NOTICE-CANDIDATES.csv"
         if component == "vlc"
         else "FFMPEG-SOURCE-NOTICE-CANDIDATES.csv"
     )
 
     index_path = output_dir / index_name
     notice_count = 0
+    duplicate_archives = 0
+    seen_archive_hashes = set()
     with index_path.open("w", newline="", encoding="utf-8") as index_file:
         writer = csv.writer(index_file)
         writer.writerow(
@@ -98,8 +122,12 @@ def collect_notice_candidates(
             ]
         )
 
-        for archive in archives:
-            archive_identity = archive.relative_to(archives_dir).as_posix()
+        for archive, archive_identity in archives:
+            archive_hash = sha256_file(archive)
+            if archive_hash in seen_archive_hashes:
+                duplicate_archives += 1
+                continue
+            seen_archive_hashes.add(archive_hash)
             archive_key = hashlib.sha256(
                 archive_identity.encode("utf-8")
             ).hexdigest()[:12]
@@ -123,7 +151,7 @@ def collect_notice_candidates(
                         target.write(chunk)
                 writer.writerow(
                     [
-                        archive.name,
+                        archive_identity,
                         member_name,
                         collected_path.as_posix(),
                         size,
@@ -134,14 +162,17 @@ def collect_notice_candidates(
 
     if notice_count == 0:
         raise RuntimeError(
-            f"No license or notice files found in {len(archives)} source archives"
+            "No license or notice files found in "
+            f"{len(seen_archive_hashes)} unique source archives"
         )
 
     (output_dir / "README.txt").write_text(
-        f"Candidate notice files extracted from source archives fetched by this "
-        f"{component_title} build.\n"
-        f"Scanned source archives: {len(archives)}\n"
-        f"Skipped other inputs: {skipped_inputs}\n"
+        f"Candidate notice files extracted from source archives retained by "
+        f"this {component_title} build.\n"
+        f"Scanned unique source archives: {len(seen_archive_hashes)}\n"
+        f"Additional source archives: {len(additional_archives)}\n"
+        f"Duplicate archive contents skipped: {duplicate_archives}\n"
+        f"Unsupported input files skipped: {skipped_inputs}\n"
         f"Collected files: {notice_count}\n"
         "This set is intentionally inclusive. Confirm the built runtime's "
         "module and dependency closure before treating it as the final "
@@ -149,8 +180,10 @@ def collect_notice_candidates(
         encoding="utf-8",
     )
     print(
-        f"Scanned {len(archives)} {component_title} source archives; "
-        f"skipped {skipped_inputs} other inputs; "
+        f"Scanned {len(seen_archive_hashes)} unique "
+        f"{component_title} source archives; "
+        f"skipped {duplicate_archives} duplicate archives and "
+        f"{skipped_inputs} unsupported inputs; "
         f"collected {notice_count} candidate notice files."
     )
     return notice_count
@@ -161,13 +194,18 @@ def main() -> None:
     parser.add_argument("--archives-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--component", choices=("ffmpeg", "vlc"), required=True)
-    parser.add_argument("--hashed-inputs-only", action="store_true")
+    parser.add_argument(
+        "--additional-archive",
+        action="append",
+        type=Path,
+        default=[],
+    )
     args = parser.parse_args()
     collect_notice_candidates(
         args.archives_dir,
         args.output_dir,
         args.component,
-        args.hashed_inputs_only,
+        tuple(args.additional_archive),
     )
 
 

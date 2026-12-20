@@ -123,8 +123,9 @@ tar --dereference --sort=name --mtime='@0' --owner=0 --group=0 \
     -C "$source_dir" contrib/tarballs
 python3 "$recipe_dir/../../collect_source_notice_candidates.py" \
     --archives-dir "$tarball_dir" \
-    --output-dir "$output_dir/vlc-contrib-notices" \
-    --component vlc
+    --output-dir "$output_dir/vlc-source-notices" \
+    --component vlc \
+    --additional-archive "$output_dir/vlc-source-$revision.tar.gz"
 (
     cd "$source_dir"
     find -L contrib/tarballs -type f -print0 |
