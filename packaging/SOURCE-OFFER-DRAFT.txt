@@ -15,15 +15,18 @@ request. That change does not resolve the unreviewed notice candidates. The
 listed CI MSIX and source-candidate artifacts do not include these updates
 and must not be used for distribution.
 
-A newer local validation-only MSIX was built at
-artifacts/msix/validation-audit-2026-12-21-runtime-notices/
-KielPlay-1.0.0.0-x64.msix. It is unsigned, contains locally regenerated
-incomplete FFmpeg/VLC notice candidates, and has not been matched to a
-complete public source archive. Its SHA-256 is
-4e353abf330e345b2c54a625e9e3527141fcafcc31b7d3bb8ec9eb920063a964
-(317,383,419 bytes). It is not a release package. Rebuild and verify the
-final binary/source pair after license compatibility and source closure are
-complete.
+A later local validation-only MSIX was built on 2026-12-22 at
+`%TEMP%\KielPlay-Short-Path-MSIX\KielPlay-1.0.0.0-x64.msix` from the local
+working tree. It is unsigned, contains incomplete FFmpeg/VLC notice
+candidates, and has not been matched to a complete public source archive.
+Its SHA-256 is
+c2ba223c0bb6052711f2a59dbfd4e1ee1392eed46dc5d1ea7e562b8fec49c1db
+(315,824,748 bytes). Package verification confirmed 9 FFmpeg runtime files,
+577 VLC runtime files, 280 FFmpeg notice candidates, and 271 VLC notice
+candidates; the longest package-relative path is 163 characters and no
+app-local VC/UCRT runtime DLLs remain. WACK has not been rerun against this
+build. It is not a release package. Rebuild and verify the final binary/source
+pair after license compatibility and source closure are complete.
 
 The corresponding source for the KielPlay application is provided at:
 [PUBLIC, VERSIONED SOURCE URL - TO BE CREATED IN THE KIELPLAY GITHUB REPOSITORY]
@@ -67,8 +70,9 @@ created.
 
 The package manifest claims Name `KielTech.KielPlay` and Publisher
 `CN=9E21755C-5A1F-4788-9973-539B412589BF`. The build script checks against
-that checked-in value; the live Partner Center Publisher ID has not yet been
-confirmed.
+that checked-in value. The publisher reports checking the live Partner Center
+identity on 2026-12-21 and confirming that it matches; this confirmation has
+not been independently evidenced in this working paper.
 
 These are validation artifacts only, not a public source offer or Store
 submission. The candidate archive hash is not the final public source archive

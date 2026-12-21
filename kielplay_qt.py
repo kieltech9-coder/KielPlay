@@ -280,7 +280,7 @@ class MusicTrackRowWidget(QWidget):
                 not checkbox.property("hideUntilRowHovered")
                 or self.property("trackHovered")
                 or checkbox.isChecked()
-                or self.property("playing")
+                or bool(self.property("playing"))
             )
             checkbox.setVisible(show_checkbox)
 
@@ -7458,6 +7458,31 @@ class HomeWindow(QMainWindow):
             )
         return row
 
+    def open_open_source_licenses(self):
+        notice_paths = (
+            services.BASE_DIR / "THIRD-PARTY-NOTICES.txt",
+            services.BASE_DIR / "packaging" / "THIRD_PARTY_NOTICES.txt",
+        )
+        notice_path = next(
+            (path for path in notice_paths if path.is_file()),
+            None,
+        )
+        if notice_path is None:
+            QMessageBox.warning(
+                self,
+                "Open Source Licenses",
+                "The third-party notices file could not be found.",
+            )
+            return
+        if not QDesktopServices.openUrl(
+            QUrl.fromLocalFile(str(notice_path))
+        ):
+            QMessageBox.warning(
+                self,
+                "Open Source Licenses",
+                "The third-party notices file could not be opened.",
+            )
+
     def toggle_settings_folder_panel(self, media_type, expanded):
         panel = self.settings_folder_panels[media_type]
         button = self.settings_folder_expand_buttons[media_type]
@@ -7754,6 +7779,23 @@ class HomeWindow(QMainWindow):
                 "KielPlay",
                 "about",
                 f"Version {services.APP_VERSION}",
+            )
+        )
+        open_licenses_button = QPushButton("Open Source Licenses")
+        open_licenses_button.setObjectName("openSourceLicensesButton")
+        open_licenses_button.setAccessibleName("Open Source Licenses")
+        open_licenses_button.setToolTip(
+            "View third-party software notices and license information"
+        )
+        open_licenses_button.clicked.connect(
+            self.open_open_source_licenses
+        )
+        layout.addWidget(
+            self.build_settings_row(
+                "Open Source Licenses",
+                "about",
+                "View third-party software notices and license information.",
+                control=open_licenses_button,
             )
         )
         layout.addSpacing(20)

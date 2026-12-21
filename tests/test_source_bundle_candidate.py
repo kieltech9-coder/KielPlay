@@ -1,4 +1,5 @@
 import hashlib
+import json
 import subprocess
 import sys
 import tarfile
@@ -10,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSEMBLE_SCRIPT = ROOT / "packaging" / "assemble_source_bundle_candidate.py"
+SPLIT_SCRIPT = ROOT / "packaging" / "split_source_bundle.py"
 COMMIT = "a" * 40
 FFMPEG_REVISION = "b" * 40
 VLC_REVISION = "c" * 40
@@ -307,6 +309,94 @@ class SourceBundleCandidateTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("different FFmpeg run", result.stderr)
         self.assertFalse((self.output / "candidate.zip").exists())
+
+    def test_source_bundle_parts_reassemble_with_hash_verification(self) -> None:
+        bundle = self.root / "source-bundle.zip"
+        bundle.write_bytes(bytes(range(256)) * 3)
+        parts_directory = self.root / "bundle-parts"
+        split = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(SPLIT_SCRIPT),
+                "split",
+                "--input-zip",
+                str(bundle),
+                "--output-directory",
+                str(parts_directory),
+                "--part-size-bytes",
+                "128",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(split.returncode, 0, msg=split.stderr)
+
+        manifest_path = parts_directory / "source-bundle.zip.parts.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(len(manifest["parts"]), 6)
+        self.assertTrue((parts_directory / "REASSEMBLE.txt").is_file())
+        reassembled = self.root / "reassembled.zip"
+        joined = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(SPLIT_SCRIPT),
+                "join",
+                "--manifest",
+                str(manifest_path),
+                "--output-zip",
+                str(reassembled),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(joined.returncode, 0, msg=joined.stderr)
+        self.assertEqual(reassembled.read_bytes(), bundle.read_bytes())
+
+    def test_source_bundle_join_rejects_a_modified_part(self) -> None:
+        bundle = self.root / "source-bundle.zip"
+        bundle.write_bytes(b"source bundle contents")
+        parts_directory = self.root / "bundle-parts"
+        split = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(SPLIT_SCRIPT),
+                "split",
+                "--input-zip",
+                str(bundle),
+                "--output-directory",
+                str(parts_directory),
+                "--part-size-bytes",
+                "8",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(split.returncode, 0, msg=split.stderr)
+
+        manifest_path = parts_directory / "source-bundle.zip.parts.json"
+        part = parts_directory / "source-bundle.zip.part0001"
+        part.write_bytes(part.read_bytes() + b"tampered")
+        output = self.root / "invalid-reassembled.zip"
+        joined = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(SPLIT_SCRIPT),
+                "join",
+                "--manifest",
+                str(manifest_path),
+                "--output-zip",
+                str(output),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(joined.returncode, 0)
+        self.assertIn("Part size mismatch", joined.stderr)
+        self.assertFalse(output.exists())
 
 
 if __name__ == "__main__":

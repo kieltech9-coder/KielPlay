@@ -151,8 +151,8 @@ def collect_notice_candidates(
             seen_archive_hashes.add(archive_hash)
             archive_key = hashlib.sha256(
                 archive_identity.encode("utf-8")
-            ).hexdigest()[:12]
-            source_key = f"{archive.stem[:48]}-{archive_key}"
+            ).hexdigest()[:16]
+            source_key = archive_key
             for member_name, size, content in archive_members(archive):
                 member_path = safe_member_path(member_name)
                 if member_path is None or not NOTICE_NAME.match(member_path.name):

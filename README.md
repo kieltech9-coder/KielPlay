@@ -114,6 +114,8 @@ any later version; see [LICENSE](./LICENSE). Copyright is attributed to
 KielTech, the publisher name supplied for this project. Bundled third-party
 components have additional notices in
 [packaging/THIRD_PARTY_NOTICES.txt](./packaging/THIRD_PARTY_NOTICES.txt).
+In KielPlay, open **Settings > About > Open Source Licenses** to view the
+third-party notices included with the installed app.
 A draft source-offer template is in
 [packaging/SOURCE-OFFER-DRAFT.txt](./packaging/SOURCE-OFFER-DRAFT.txt). It is
 not ready to distribute until its URL identifies the exact published source

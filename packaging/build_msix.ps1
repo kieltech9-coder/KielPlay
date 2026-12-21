@@ -243,8 +243,15 @@ try {
         "--add-data", "$helperDirectory;youtube_webview\publish",
         (Join-Path $projectRoot "app.py")
     )
-    & $buildPython @pyinstallerArguments
-    if ($LASTEXITCODE -ne 0) {
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $buildPython @pyinstallerArguments
+        $pyinstallerExitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+    if ($pyinstallerExitCode -ne 0) {
         throw "Building the KielPlay executable with PyInstaller failed."
     }
 
@@ -342,6 +349,16 @@ try {
         -Destination $vlcNoticeDestination -Recurse -Force
     Copy-Item -LiteralPath $manifestPath `
         -Destination (Join-Path $packageDirectory "AppxManifest.xml")
+
+    $vcRuntimeFilePattern = '^(VCRUNTIME140(?:_1)?|MSVCP140(?:_1|_2|_codecvt_ids)?|ucrtbase|api-ms-win-crt-.+)\.dll$'
+    $vcRuntimeFiles = @(
+        Get-ChildItem -LiteralPath $packageDirectory -Filter "*.dll" `
+            -File -Recurse |
+            Where-Object { $_.Name -match $vcRuntimeFilePattern }
+    )
+    foreach ($vcRuntimeFile in $vcRuntimeFiles) {
+        Remove-Item -LiteralPath $vcRuntimeFile.FullName -Force
+    }
 
     $nativeDllInventory = Join-Path `
         $packageDirectory "licenses\NATIVE-DLL-INVENTORY.txt"
@@ -442,6 +459,28 @@ try {
         $identityNode.GetAttribute("Name") -ne "KielTech.KielPlay" -or
         $identityNode.GetAttribute("Publisher") -ne "CN=9E21755C-5A1F-4788-9973-539B412589BF") {
         throw "The generated MSIX identity does not match the Partner Center identity."
+    }
+    $vclibsDependencyNode = $manifestXml.SelectSingleNode(
+        "/m:Package/m:Dependencies/m:PackageDependency[@Name='Microsoft.VCLibs.140.00.UWPDesktop']",
+        $namespaceManager
+    )
+    if ($null -eq $vclibsDependencyNode -or
+        $vclibsDependencyNode.GetAttribute("MinVersion") -ne "14.0.33728.0" -or
+        $vclibsDependencyNode.GetAttribute("Publisher") -ne
+            "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US") {
+        throw "The MSIX does not declare the verified x64 VCLibs framework dependency."
+    }
+    $packagedVcRuntimeFiles = @(
+        Get-ChildItem -LiteralPath $verificationDirectory -Filter "*.dll" `
+            -File -Recurse |
+            Where-Object { $_.Name -match $vcRuntimeFilePattern }
+    )
+    if ($packagedVcRuntimeFiles.Count -gt 0) {
+        $runtimePaths = $packagedVcRuntimeFiles |
+            ForEach-Object {
+                $_.FullName.Substring($verificationDirectory.Length).TrimStart("\")
+            }
+        throw "App-local VC runtime files remain in the MSIX: $($runtimePaths -join ', ')"
     }
     if (Get-ChildItem -LiteralPath $verificationDirectory -Filter "cookies.txt" `
         -File -Recurse -ErrorAction SilentlyContinue) {

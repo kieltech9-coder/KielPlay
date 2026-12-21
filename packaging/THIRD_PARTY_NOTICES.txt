@@ -44,13 +44,12 @@ Other bundled components
   licenses\DotNetRuntime\THIRD-PARTY-NOTICES.TXT.
 * Microsoft WebView2 SDK: see the license and notice files in
   licenses\Microsoft.Web.WebView2.
-* Microsoft Visual C++ v14 runtime files: subject to Microsoft's applicable
-  Visual Studio redistribution terms. The Microsoft Distributable Code
-  notice in the Python runtime license is provided in
-  licenses\PythonRuntime\LICENSE.txt. See
-  https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
-  and https://visualstudio.microsoft.com/license-terms/ for the applicable
-  Microsoft terms.
+* Microsoft Visual C++ runtime framework: this package depends on
+  Microsoft.VCLibs.140.00.UWPDesktop, minimum version 14.0.33728.0. The
+  framework is supplied and serviced through Microsoft Store and is not
+  bundled in this package. The Windows Universal CRT is provided by supported
+  Windows versions and is not bundled separately. See
+  https://learn.microsoft.com/en-us/troubleshoot/developer/visualstudio/cpp/libraries/c-runtime-packages-desktop-bridge.
 
 This notice is a summary. The full license texts and copyright notices
 provided with individual components take precedence over this summary.

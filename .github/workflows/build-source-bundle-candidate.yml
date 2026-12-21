@@ -58,6 +58,9 @@ jobs:
                 artifact: `kielplay-msix-validation-${context.payload.inputs.msix_run_id}`,
               },
             ];
+            const currentBranch = context.ref.startsWith("refs/heads/")
+              ? context.ref.slice("refs/heads/".length)
+              : context.ref;
             for (const item of requested) {
               if (!Number.isSafeInteger(item.id) || item.id <= 0) {
                 throw new Error(`Invalid ${item.key} run ID: ${item.id}`);
@@ -69,11 +72,14 @@ jobs:
               if (
                 run.status !== "completed" ||
                 run.conclusion !== "success" ||
-                run.head_branch !== "main" ||
+                run.head_branch !== (item.key === "msix" ? currentBranch : "main") ||
+                (item.key === "msix" && run.head_sha !== context.sha) ||
                 run.path !== item.workflow
               ) {
                 throw new Error(
-                  `Run ${item.id} must be a successful ${item.workflow} run on main; ` +
+                  `Run ${item.id} must be a successful ${item.workflow} run ` +
+                    `on ${item.key === "msix" ? currentBranch : "main"}` +
+                    `${item.key === "msix" ? ` at ${context.sha}` : ""}; ` +
                     `found ${run.status}/${run.conclusion}, ${run.path}, ${run.head_branch}.`,
                 );
               }
@@ -174,13 +180,18 @@ jobs:
             --ffmpeg-artifact-digest "$FFMPEG_ARTIFACT_DIGEST" \
             --vlc-artifact-digest "$VLC_ARTIFACT_DIGEST" \
             --msix-artifact-digest "$MSIX_ARTIFACT_DIGEST"
-          ls -lh artifacts/source-bundle-candidate/
+          python3 packaging/split_source_bundle.py split \
+            --input-zip "$GITHUB_WORKSPACE/artifacts/source-bundle-candidate/KielPlay-source-candidate-1.0.0.0.zip" \
+            --output-directory "$GITHUB_WORKSPACE/artifacts/source-bundle-candidate/parts"
+          cp packaging/split_source_bundle.py \
+            artifacts/source-bundle-candidate/parts/split_source_bundle.py
+          ls -lh artifacts/source-bundle-candidate/parts/
 
       - name: Upload validation candidate
         uses: actions/upload-artifact@v4
         with:
           name: kielplay-source-bundle-candidate-${{ github.run_id }}
-          path: artifacts/source-bundle-candidate/**
+          path: artifacts/source-bundle-candidate/parts/**
           if-no-files-found: error
           retention-days: 30
           compression-level: 0

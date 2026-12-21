@@ -4670,7 +4670,7 @@ class SettingsMigrationTests(unittest.TestCase):
             self.assertTrue(window.settings_status_label.isHidden())
             self.assertEqual(
                 len(settings_content.findChildren(QFrame, "settingsRow")),
-                9,
+                10,
             )
             self.assertEqual(
                 len(
@@ -4740,6 +4740,32 @@ class SettingsMigrationTests(unittest.TestCase):
             self.assertEqual(
                 window.settings_download_folder_label.text(),
                 str(root / "New Downloads"),
+            )
+
+    def test_about_open_source_licenses_opens_packaged_notice(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            window, _settings_path = self.make_window(root, {})
+            app_directory = root / "KielPlay"
+            app_directory.mkdir()
+            notice_path = app_directory / "THIRD-PARTY-NOTICES.txt"
+            notice_path.write_text("Third-party licenses", encoding="utf-8")
+            button = window.settings_page.findChild(
+                QPushButton,
+                "openSourceLicensesButton",
+            )
+            self.assertIsNotNone(button)
+
+            with patch.object(services, "BASE_DIR", app_directory), patch(
+                "kielplay_qt.QDesktopServices.openUrl",
+                return_value=True,
+            ) as open_url:
+                button.click()
+
+            open_url.assert_called_once()
+            self.assertEqual(
+                Path(open_url.call_args.args[0].toLocalFile()),
+                notice_path,
             )
 
     def test_settings_changes_roll_back_when_persistence_fails(self):

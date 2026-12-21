@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import io
 import subprocess
@@ -439,6 +440,45 @@ class MediaArtifactPackagingTests(unittest.TestCase):
                 "license-qt.txt",
                 "d3d9.h",
             },
+        )
+
+    def test_notice_collector_keeps_packaged_paths_short(self) -> None:
+        archives = self.root / "long-source-inputs"
+        archives.mkdir()
+        source_archive = archives / f"{'a' * 48}.tar.gz"
+        notice_path = f"source-root-{'x' * 80}/deep/path/NOTICE"
+        with tarfile.open(source_archive, "w:gz") as archive:
+            data = b"license notice"
+            member = tarfile.TarInfo(notice_path)
+            member.size = len(data)
+            archive.addfile(member, io.BytesIO(data))
+
+        output = self.root / "short-source-notices"
+        self._run(
+            sys.executable,
+            "-B",
+            str(COLLECT_SCRIPT),
+            "--archives-dir",
+            str(archives),
+            "--output-dir",
+            str(output),
+            "--component",
+            "ffmpeg",
+        )
+
+        with (output / "FFMPEG-SOURCE-NOTICE-CANDIDATES.csv").open(
+            newline="",
+            encoding="utf-8",
+        ) as index_file:
+            row = next(csv.DictReader(index_file))
+        package_path = (
+            "licenses/FFmpeg-Source-Candidates/" + row["collected_path"]
+        )
+        self.assertLessEqual(len(package_path), 180)
+        self.assertEqual(row["source_archive"], source_archive.name)
+        self.assertEqual(
+            (output / row["collected_path"]).read_bytes(),
+            b"license notice",
         )
 
 

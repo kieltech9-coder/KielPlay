@@ -1,0 +1,603 @@
+KielPlay legal and third-party notice audit
+Working paper - 2026-12-21
+
+STATUS
+
+Preliminary technical evidence review only. This is not an independent legal
+opinion, publisher approval, Store approval, or release authorization. No
+outside reviewer has examined or signed this working paper. The publisher
+remains responsible for the distribution decision and for confirming that
+the people who own the relevant copyrights authorized the stated licenses.
+
+A fresh unsigned local validation MSIX has been inspected for selected
+package contents, including the root notice, DLL inventory, Qt/EJS files,
+and runtime versions. This does not establish a complete binary-to-source/
+license closure, and no independent outside reviewer has examined or signed
+this working paper. Treat all open items below as release blockers. Do not
+describe this review as "independently approved" or distribute the
+validation package on its basis.
+
+REVIEW SCOPE AND IDENTIFIERS
+
+The unpublished evidence chain recorded in SOURCE-OFFER-DRAFT.txt is:
+
+* KielPlay source commit: 0098a2cc8808553054db8cad40b99d9228ba9466
+* FFmpeg build workflow: 50206229654; recipe win64/gpl-shared
+* VLC build workflow: 50619907695; source revision
+  c650ce1a4e352cc04192229a8878b8b6c312527d
+* Validation MSIX workflow: 50761764573
+* Source-candidate workflow: 50763503985
+* Validation MSIX SHA-256:
+  e0c447552885d8523ddeec129d3d8e74ad45b703d4211590f1085df9177451fd
+* Inner source-candidate ZIP SHA-256:
+  b32170ce64d77af8313b84c206a092997046e8f87048f221a4e6b2a3e2eff23a
+
+The source-candidate Actions artifact is temporary, not a public source
+offer. Its reported outer artifact size is 2,579,428,645 bytes; the outer
+artifact digest is sha256:a12210f7bc3dcb7cb8e6d90e882d10cdacd2f252ea1f8b043320de9bc92cd854.
+That outer digest is not the inner ZIP digest above. The validation MSIX
+artifact was reported as 515,447,617 bytes including evidence; this is not
+the standalone MSIX size.
+
+METHOD AND EVIDENCE LIMITS
+
+This pass compared the pinned Python dependency manifests, packaging and
+license-copy scripts, repository license files, existing workflow evidence,
+and selected pinned upstream license/metadata sources. The CI verifier
+reported 9 FFmpeg files and 573 VLC files in the runtime and verified hashes
+for 419 FFmpeg and 272 VLC notice candidates. The FFmpeg collector reported
+417 candidates from 114 unique source archives and skipped 113 duplicate
+archives.
+
+Those are useful provenance, inventory, and integrity results. They do not
+show which linked libraries, VLC plugins, vendored code, or runtime modules
+are present or used, and therefore do not establish the final applicable
+notice set. The latest local validation MSIX was directly inspected for
+selected paths, hashes, runtime versions, and license-file contents. This
+does not establish complete binary-to-source/license closure or constitute
+an independent review. The CI counts above remain records from automated
+workflow verification.
+
+VERIFIED FACTS AND OPEN FINDINGS
+
+1. Application license statement
+
+The root LICENSE file contains the text of GPL version 2. It does not itself
+state which KielPlay copyright holders selected that license for the
+application. The notice file supplies the project-level version claim, so
+publisher authorization and the rights holders' actual licensing grant need
+to be confirmed.
+
+An inaccurate local edit had said "version 2 and any later version." It has
+been removed; the current working tree again says "version 2 or (at your
+option) any later version," matching the recorded source commit. The root
+notice in the latest local validation MSIX was byte-compared with the
+current source notice and matched. The package includes the referenced
+.NET runtime license files, byte-identical to the files in the matching
+8.0.34 runtime pack. The package is unsigned and validation-only.
+
+2. FFmpeg
+
+The recorded build uses the win64/gpl-shared recipe and pinned source
+revision 6bbc22dc09c214b2f5334afa30167fa1990eb5df. The package script copies
+the FFmpeg LICENSE.txt and the candidate notice directory. Upstream FFmpeg
+source contains COPYING.GPLv3.
+
+The pinned recipe's defaults-gpl.sh explicitly sets
+"--enable-gpl --enable-version3" and selects COPYING.GPLv3 for the supplied
+distribution license. This is direct evidence that the build is configured
+to permit GPLv3-licensed code and that its packaged license text is GPLv3.
+It does not alone establish a blanket "GPL-3.0-or-later" SPDX expression
+for every linked component or determine the license of the whole MSIX.
+Confirm the exact configure/build output, component licenses, and
+binary-to-library dependency map before fixing the final classification.
+
+Overall distribution license compatibility
+
+KielPlay and Mutagen are described as GPL-2.0-or-later, so their licensors
+may permit distribution under GPLv3 where the relevant grant is confirmed.
+PySide6 metadata offers multiple license paths, including GPL-3.0-only and
+LGPL-3.0-only. Those options do not automatically select a path for this
+package. VLC's top-level COPYING file is GPLv2 text, but that alone does not
+show whether every shipped plugin/contrib component is GPLv2-only,
+GPL-2.0-or-later, or differently licensed.
+
+Consequently, do not relabel the whole KielPlay MSIX as GPLv3 yet. First
+establish the rights-holder grant for KielPlay, choose and document the
+PySide6 license path, and map every VLC plugin and linked dependency. A
+GPLv2-only component would not be compatible with distributing that same
+combined work under GPLv3 without additional permission; the exact scope
+and legal effect depend on the actual package and its linking/aggregation
+structure; this self-review does not resolve them. If GPLv3 is ultimately
+selected for KielPlay, replace the root GPLv2 license text with the
+appropriate GPLv3 license text and update source-level licensing statements
+before rebuilding.
+
+3. VLC
+
+The recorded VLC source revision is
+c650ce1a4e352cc04192229a8878b8b6c312527d. The pinned source has GPLv2
+COPYING and LGPLv2.1 COPYING.LIB. The package copies the VLC runtime,
+including its top-level COPYING.txt, and a broad source/contrib notice
+candidate collection.
+
+The 573 packaged VLC files have not been mapped to their upstream modules,
+plugins, and contrib dependencies. The existence of GPL and LGPL license
+texts does not establish which terms apply to each packaged binary or that
+the collected candidate notices are complete. Complete and review the
+plugin/module and contrib dependency map.
+
+4. Python and PyInstaller components
+
+requirements-msix.txt pins PySide6, Shiboken, Pillow, Requests and its
+transitive packages, yt-dlp and extras, yt-dlp-ejs, python-vlc, Mutagen, and
+other packages. requirements-build.txt pins PyInstaller. The packaging
+helper copies files whose names contain "license", "copying", or "notice"
+from the installed distributions. That filename-based collection does not
+prove that every required notice is present or that every listed package is
+actually shipped in the MSIX.
+
+The application imports PySide6 QtCore, QtGui, and QtWidgets; no direct
+application import of QtWebEngine or QtPdf was found in the repository
+search. The latest local validation MSIX contains Qt6Core, Qt6Gui,
+Qt6Network, Qt6OpenGL, Qt6Pdf, Qt6Qml, Qt6QmlMeta, Qt6QmlModels,
+Qt6QmlWorkerScript, Qt6Quick, Qt6Svg, Qt6VirtualKeyboard, and Qt6Widgets;
+no Qt6WebEngine DLL was found. The applicable Qt licensing path and notices
+for those shipped modules still need to be established. Do not treat the
+alternatives in package metadata as a completed license choice.
+
+The source build pins yt-dlp-ejs 0.8.0. Its PyPI release description says
+the package code is Unlicense, while prebuilt wheels include Meriyah (ISC)
+and astring (MIT). Both required EJS scripts are present in the latest local
+validation MSIX. The consumer notice identifies Meriyah 6.1.4 and astring
+1.9.0 and points to their complete embedded notices in lib.min.js.
+
+PyInstaller's upstream COPYING describes the GPL license, bootloader
+exception, Apache-2.0 runtime hooks/modules, and a limited MIT exception.
+The current summary's single PyInstaller line does not identify which
+PyInstaller-origin files are actually present in the runtime. Confirm those
+files and applicable terms.
+
+PyInstaller's onedir build includes the Python interpreter/runtime and
+dependency files in its output directory, which the packaging script copies
+into the MSIX. The local Python 3.12 build installation has a LICENSE.txt;
+the build now copies the complete file to
+licenses/PythonRuntime/LICENSE.txt and requires it in the unpacked package.
+That file contains the Python distribution's license material, including
+the PSF license and notices for bundled components. Its presence and
+byte-for-byte match with the local Python distribution license were verified
+in the latest local validation MSIX.
+
+The latest local validation MSIX at
+artifacts/msix/validation-audit-2026-12-21-runtime-notices/KielPlay-1.0.0.0-x64.msix
+is 317,383,419 bytes with SHA-256
+4e353abf330e345b2c54a625e9e3527141fcafcc31b7d3bb8ec9eb920063a964. It has
+1,934 entries and 937 DLLs. It is unsigned and was built with locally
+regenerated, incomplete FFmpeg/VLC notice candidates; it is not a release
+package. The previous local validation build without .NET runtime license
+files is superseded.
+
+The package root notice byte-matches packaging/THIRD_PARTY_NOTICES.txt and
+contains no workflow run IDs or internal validation-only warnings. The
+required .NET LICENSE.TXT (1,139 bytes) and THIRD-PARTY-NOTICES.TXT
+(68,910 bytes) are byte-identical to those in the Microsoft .NET runtime
+pack selected from the published hostfxr.dll ProductVersion, 8.0.34. The
+Python runtime license also byte-matches the local CPython distribution.
+The generated native DLL inventory contains 937 DLL entries.
+
+The generated licenses/NATIVE-DLL-INVENTORY.txt records staged DLL paths
+and SHA-256 hashes, not license applicability or dynamically loaded system
+dependencies. The package includes root VCRUNTIME140.dll and
+VCRUNTIME140_1.dll version 14.42.34438.0; PySide6/Shiboken copies of
+MSVCP140.dll, MSVCP140_1.dll, MSVCP140_2.dll, VCRUNTIME140.dll, and
+VCRUNTIME140_1.dll are version 14.44.35211.0. The self-contained WebView
+host also includes vcruntime140_cor3.dll version 14.44.35211.0 and .NET
+8.0.34 runtime binaries. ucrtbase.dll is version 10.0.26100.1742. The
+Microsoft Distributable Code notice from the Python runtime is packaged in
+licenses/PythonRuntime/LICENSE.txt. Microsoft's applicable Visual Studio
+redistribution terms and the publisher's eligibility to rely on them remain
+unverified; DLL names or embedded Python notices alone do not establish
+redistribution rights.
+
+Follow-up against Microsoft's current Visual Studio 2022 redistribution
+documentation confirms a conditional grant: a validly licensed Visual Studio
+user may distribute unmodified object-code files on the Visual Studio
+Distributable List, including files from VC\redist other than the listed
+debug_nonredist folders. The Visual Studio license also requires significant
+primary functionality in the application and downstream terms that protect
+the Distributable Code at least as much as Microsoft's terms; the
+Professional/Enterprise terms additionally include an indemnity requirement.
+The exact package DLLs have valid Authenticode signatures, but signatures do
+not prove they are unmodified copies from the applicable REDIST directory.
+The PySide6 copies of MSVCP140_1.dll and MSVCP140_2.dll are signed by The Qt
+Company, while the other VC++ runtime copies are signed by Microsoft or its
+Hardware Compatibility Publisher. No installed Visual Studio 2022 REDIST
+tree was found locally for byte-for-byte comparison, and the publisher's
+Visual Studio license eligibility has not been confirmed.
+
+ucrtbase.dll is a separately sourced Windows Universal CRT component; its
+Windows signature does not establish that its Windows SDK redistribution
+terms are met. vcruntime140_cor3.dll belongs to the bundled .NET runtime and
+is covered by that runtime's separate license/notice set, not counted here
+as an independently verified VC++ REDIST file. Because this app is offered
+under GPL terms, the interaction between those terms and Microsoft's
+downstream restrictions also needs review before claiming the package is
+cleared. Therefore the conditional Microsoft grant is verified, but
+redistribution rights for every exact DLL in this MSIX are not yet verified.
+
+The publisher selected a Microsoft Store VCLibs framework dependency as a
+possible way to avoid app-local VC++ runtime DLLs. The x64
+Microsoft.VCLibs.140.00.UWPDesktop package installed on this review machine is
+version 14.0.33728.0, whose runtime DLLs are version 14.40.33728.0; the
+packaged PySide6 runtime DLLs are version 14.44.35211.0. No matching
+14.44.35211 framework package was verified locally. At this stage, the audit
+advised against relying on the older framework for a release until it was
+tested with the package. The later laptop test below confirms startup and
+runtime resolution on this device only; it is not an authoritative
+compatibility statement for all MSVC 14.44 components.
+
+The official Microsoft x64 Desktop framework package link
+(https://aka.ms/Microsoft.VCLibs.x64.14.00.Desktop.appx) was downloaded for
+inspection and verified as Microsoft-signed (SHA-256
+b56a9101f706f9d95f815f5b7fa6efbac972e86573d378b96a07cff5540c5961).
+Its package identity version is 14.0.33321.0, below the packaged PySide6
+runtime's 14.44.35211.0; it was not used and the temporary download was
+removed. Microsoft's Desktop Bridge guidance says to reference the framework
+package as an MSIX dependency and notes that Microsoft distributes and updates
+it through the Store. The Microsoft Download Center page also recommends
+manifest dependency resolution for Store-supported devices. At that stage, no
+framework package had been registered with KielPlay; the later test used the
+14.0.33728.0 framework already installed on this laptop and is recorded below.
+The Microsoft Download Center's downloadable package page (ID 102159) lists
+version 14.0.29231.0, also older than the packaged PySide6 runtime, so it was
+not substituted. Microsoft's Visual C++ redistribution guidance limits the
+separate VCRedist/individual-DLL redistribution route to licensed Visual
+Studio users; the publisher's eligibility remains unconfirmed. These findings
+do not establish redistribution rights for the app-local runtime files used
+by the earlier package candidate.
+
+Compatibility confirmation check: Microsoft's Desktop Bridge guidance
+documents `Microsoft.VCLibs.140.00.UWPDesktop` and says Store-serviced
+framework packages are the packaged-desktop route, but it does not identify a
+current retail x64 package version that supports the app's MSVC 14.44 runtime.
+A Microsoft Learn Q&A thread for MSVC 14.51 reports the same documentation
+gap; an external staff moderator could not confirm the exact compatible
+framework version and recommended asking Microsoft Support. The official
+PackageDependency schema requires the framework package's own minimum version,
+not the version number of a DLL inside it. Consequently, the runtime DLL's
+14.44.35211.0 file version is not sufficient evidence for a manifest
+MinVersion. At the time of this initial assessment, no VCLibs dependency had
+been added; compatibility remained unconfirmed from public documentation alone.
+The later laptop test below provides empirical evidence for this device, not an
+authoritative Microsoft compatibility statement.
+
+Downgrade feasibility probe: the PyPI Windows x64 wheels for PySide6
+6.8.3/Shiboken6 6.8.3 are tagged cp39-abi3 and can be used by Python 3.12.
+Inspecting only HTTP byte ranges from the Essentials and Shiboken wheels
+(without downloading either complete wheel) found their bundled MSVC runtime
+DLLs at 14.39.33520.0, below the installed VCLibs runtime's 14.40.33728.0.
+The matching Addons wheel contained no separate VCRUNTIME/MSVCP DLL copies.
+This makes 6.8.3 a candidate Qt downgrade, not a validated app build.
+
+The current MSIX build Python is 3.12.10, whose base installation has
+VCRUNTIME140_1.dll 14.42.34438.0. Therefore downgrading only PySide6 would
+not align every native runtime with VCLibs 14.40. The compatibility and
+security support implications of changing the Python build, and the runtime
+requirements of all other native wheels, must be checked before changing
+requirements or removing app-local files. At that stage, no package
+requirements or manifest changes had been made; the downgrade remained
+unvalidated as a complete dependency strategy.
+
+An isolated PySide6 6.8.3 smoke test was run using the Essentials and
+Shiboken wheels in a temporary overlay. Qt 6.8.3 imported successfully and
+created a visible offscreen QWidget; the candidate DLLs remained
+14.39.33520.0. The overlay was removed after the test. The focused application
+test module did not run because pytest is not installed in the MSIX build
+environment; this smoke test does not verify framework package-graph loading
+or a complete MSIX.
+
+The official CPython 3.12.5 embeddable package contains VCRUNTIME DLLs at
+14.38.33126.1, as checked by reading only HTTP byte ranges. This older
+interpreter could satisfy the runtime-version comparison, but it is an old
+Python patch release and should not be adopted for release without a security
+and support review. The current build's Python 3.12.10 uses 14.42.34438.0.
+No requirements were changed; the downgrade remains unvalidated as a complete
+dependency strategy. The full PySide6 Essentials, Shiboken, and metapackage
+wheels were downloaded only for the temporary smoke test; the installed
+overlay was removed afterward.
+
+Laptop VCLibs runtime test (2026-12-21): the x64
+Microsoft.VCLibs.140.00.UWPDesktop 14.0.33728.0 framework was already
+installed. A temporary unpacked copy of the validation MSIX was modified only
+for this test: its manifest declared MinVersion 14.0.33728.0, and its
+app-local VCRUNTIME140, VCRUNTIME140_1, MSVCP140, MSVCP140_1, MSVCP140_2,
+and ucrtbase.dll files were removed. The .NET-specific
+youtube_webview/publish/vcruntime140_cor3.dll was retained. Windows registered
+the test app with status OK; KielPlay opened to its video-library UI. Process
+inspection showed VCRUNTIME140.dll, VCRUNTIME140_1.dll, MSVCP140.dll,
+MSVCP140_1.dll, and MSVCP140_2.dll loaded from the installed x64 VCLibs
+package, and ucrtbase.dll loaded from Windows\System32. The test app was
+unregistered and the temporary extracted package was deleted.
+
+This confirms app startup and the observed runtime loads on this laptop with
+the tested manifest dependency. It is not a clean Windows installation: the
+framework was already present, and registration used Developer Mode. It does
+not verify Store provisioning on a device without the framework, WACK, every
+media/download code path, or Microsoft's official support statement for newer
+MSVC-built components. This first test used only temporary package files; the
+checked-in manifest and build script were unchanged at that point.
+
+Store-managed VCLibs packaging test (2026-12-21): the checked-in manifest now
+declares Microsoft.VCLibs.140.00.UWPDesktop with MinVersion 14.0.33728.0 and
+Microsoft's publisher identity. The MSIX build script removes app-local
+VCRUNTIME140, MSVCP140, UCRT, and api-ms-win-crt DLLs, then validates the
+dependency and their absence from the packed package. The fresh test MSIX
+built successfully (315,854,605 bytes); unpacking found zero matching
+app-local VC/UCRT DLLs, while the .NET-specific
+youtube_webview/publish/vcruntime140_cor3.dll remained present. Registration
+on this laptop succeeded with package status OK, and KielPlay opened to its
+video-library UI. Process inspection confirmed VCRUNTIME140.dll,
+VCRUNTIME140_1.dll, MSVCP140.dll, MSVCP140_1.dll, and MSVCP140_2.dll loaded
+from the installed x64 VCLibs 14.0.33728.0 package; ucrtbase.dll loaded from
+Windows\System32. The test package was unregistered and its temporary build
+inputs and output were removed.
+
+This verifies the new packaging path and app startup on this laptop only. The
+framework was already installed and registration used Developer Mode; this is
+not a clean-OS test, Store provisioning test, WACK result, full media/downloader
+test, or Microsoft confirmation that the framework supports every newer
+MSVC-built component. The separate source-offer and licensing review remains
+open, and this test MSIX is not a release package.
+
+Current-source package verification (2026-12-21): MakeAppx created and
+successfully unpacked a fresh unsigned validation MSIX. Its SHA-256 is
+3b87c88db95ac273844ec2ed57758b49a5eb2115646bb33464cd9dc7db030852
+(315,854,576 bytes). The unpacked manifest declares the
+Microsoft.VCLibs.140.00.UWPDesktop dependency at MinVersion 14.0.33728.0;
+the recursive package check found zero app-local VC/UCRT runtime DLLs and
+retained the .NET-specific vcruntime140_cor3.dll. Required app, media-tool,
+license, and notice payload files were present. This unsigned local package
+has not been installed or approved for distribution.
+
+Post-fix test results (2026-12-21): eight focused queue, fullscreen,
+playback-queue, downloader, and open-license source tests passed. The full
+`python -m pytest -q tests` run completed with 226 passed, one failed, and
+32 subtests passed. The failing timing-sensitive test was
+`PlayerLoadingPresentationTests.test_hidden_fullscreen_video_controls_leave_video_surface_uncovered`;
+it passed when rerun alone. The full suite therefore is not recorded as green.
+An additional local integration check generated a short synthetic MP4,
+downloaded it byte-for-byte through DownloadWorker over TLS using a temporary
+test CA, then decoded it through VLC to the Ended state using the packaged
+runtime. This does not cover external providers, YouTube, or a full interactive
+UI/browser playback session.
+
+The official Visual Studio 2026 Community bootstrapper (version
+18.13.12514.329) was downloaded and its Microsoft Authenticode signature
+verified to inspect the UWP C++ runtime component. The installer window did
+not remain targetable for inspection, so no Visual Studio component was
+downloaded or installed and no compatible framework version was established.
+After the user approved updating the installer, the Visual Studio 2026
+Community configuration screen became available. It lists the optional
+"C++ Universal Windows Platform tools (Latest MSVC)" component, but searching
+Individual components for "C++ (v145) Universal Windows Tools" returned no
+match. Selecting the WinUI application development workload showed 15.79 GB
+total required space; this is not an isolated size for the runtime component.
+Selecting its optional "C++ Universal Windows Platform tools (Latest MSVC)"
+increased the displayed total to 21.41 GB. Searching individual components
+found only the ARM64/ARM64EC variant; the x64 tool is available only in the
+workload's optional list. These are Visual Studio toolchain totals, not the
+isolated framework package's size. The selections were cleared and the setup
+dialog closed; only the 1.52 GB core-editor configuration remained before
+closing. No component-install action was submitted. The isolated x64
+framework package version and download size remain unverified.
+
+The separate local MSIX candidate built on 2026-12-17 has SHA-256
+5F834F1D579F6E3A5790CA70B24CEAE11E41D982BD14A770673F1DA30C5D7C72.
+It contains 1,377 entries and 937 DLLs. Its DLL list includes
+VCRUNTIME140.dll, VCRUNTIME140_1.dll, PySide6/MSVCP140.dll,
+PySide6/MSVCP140_1.dll, PySide6/MSVCP140_2.dll,
+youtube_webview/publish/vcruntime140_cor3.dll, and ucrtbase.dll. The package
+has no Microsoft VC++ redistributable license/notice file. This is an
+unsigned local candidate, not the later GitHub Actions validation MSIX; do
+not assume its exact DLL set is identical to a new build.
+
+that local candidate includes the full GPLv2 text at vlc/COPYING.txt and the
+FFmpeg GPLv3 distribution text at licenses/FFmpeg/LICENSE.txt, but no
+licenses/VLC directory or LGPLv2.1 COPYING.LIB. The latest local validation
+MSIX includes licenses/VLC/COPYING.txt and COPYING.LIB. LGPLv3, and complete
+active-component MIT/BSD notice
+coverage, have not been established for the exact package; generic license
+texts should not be treated as proof that required copyright notices are
+complete.
+
+5. Candidate notice over-inclusion
+
+The FFmpeg and VLC notice-candidate sets are intentionally broad and
+include files selected by filename from source archives. Their hashes verify
+file integrity, not runtime relevance or completeness. Keep them labelled as
+candidates until mapped. For a final consumer notice, create a component
+inventory tied to the exact MSIX, include every applicable license and
+copyright notice, and distinguish unused build inputs from shipped
+components.
+
+The retained source-provenance audit identifies 51 FFmpeg external-library
+adapters enabled by the packaged executable's build configuration. Its
+93-source-pin usage map classifies 69 as directly enabled stages, 10 as
+declared prerequisites, and 11 as not established for this configuration.
+These are recipe/configuration classifications, not a complete historical
+link record for every input.
+
+Follow-up against the exact packaged ffmpeg.exe build configuration confirms
+that libaribb24, libdvdnav, libdvdread, libjxl, and librist are enabled.
+Five unresolved pins occur in their recipe groups: libpng, libdvdcss,
+Little-CMS, brotli, and mbedtls. Their recipe locations suggest dependency
+relationships but do not prove that the corresponding code was linked into
+the packaged binary. The other six unresolved pins are curl and the LV2
+recipe group (lv2, serd, sord, zix, and sratom); the exact build configuration
+does not enable libcurl or lv2. This narrows the applicability questions but
+does not independently establish a complete source or binary dependency
+closure, so it is not sufficient to prune notices.
+
+For VLC source run 50619907695, 364 plugin link commands were recorded with
+84 distinct direct -l operands and 70 unique explicit contrib .a paths (61
+plugin commands contain at least one such path). The direct inputs do not
+resolve every archive member, .la dependency, transitive/static dependency,
+or notice applicability. The review maps explicitly say that candidate
+package relationships remain heuristic. Thus the current evidence improves
+the active dependency map but does not support deleting notices safely.
+
+The latest local validation MSIX's 364 plugin DLL hashes match all 364 rows in
+the retained VLC plugin target/source map. This ties those packaged plugin
+files to the mapped build outputs; it does not resolve the link dependencies
+or establish which candidate notices apply.
+
+At the publisher's request, the build_msix.ps1 -ValidationOnly hard stop was
+removed on 2026-12-21. The script can now assemble an unsigned package
+without that switch. This change does not resolve the FFmpeg/VLC candidate
+notices, establish redistribution rights, sign the MSIX, or authorize its
+distribution. Candidate notice directories remain in the package pending
+dependency mapping. The GitHub workflow continues to label its output as a
+validation-only artifact.
+
+6. Corresponding source and publisher identity
+
+No durable public source URL or release exists. The Actions candidate is
+temporary, and its reported size exceeds the per-file limit for a typical
+GitHub Release asset. If GitHub Releases is selected, split into
+checksum-verified parts with tested reassembly instructions, or use other
+durable hosting. Verify the reassembled archive against the reviewed source
+candidate and the exact binary.
+
+Follow-up on 2026-12-22: the source-candidate workflow now splits future
+archives into parts no larger than 1,900,000,000 bytes and includes a
+SHA-256 manifest, reassembly instructions, and a verifier/reassembly script.
+Focused tests verified byte-exact reconstruction and rejection of a modified
+part. The 2.58 GB candidate recorded above has not yet been rebuilt or split
+by this updated workflow. These parts would still be temporary Actions
+artifacts until a reviewed public release is created.
+
+The manifest claims Name KielTech.KielPlay and Publisher
+CN=9E21755C-5A1F-4788-9973-539B412589BF. The build script checks the
+manifest against that same checked-in value. Publisher confirmed on
+2026-12-21 that they checked the live Partner Center identity and that the
+CN matches. This is publisher-reported confirmation; no separate Partner
+Center evidence was provided for this working paper.
+
+REQUIRED CLOSEOUT BEFORE RELEASE
+
+1. Confirm application copyright ownership and the project-level GPL grant.
+2. Extract the exact rebuilt MSIX and create a file-level inventory with
+   hashes. Verify the CPython license file and review the generated native
+   DLL inventory; record PyInstaller analysis, Python and .NET runtime
+   details, FFmpeg configure/build output, VLC plugin/module mapping, and
+   linked dependency closure. Identify any bundled VC++ redistributable and
+   include its applicable terms.
+3. For each shipped component, link the exact binary to its pinned source,
+   license expression/text, copyright notice, and applicable source/build
+   materials. Resolve all candidate notices against that inventory. Add
+   the applicable Visual C++ runtime terms and complete LGPLv3/MIT/BSD
+   coverage only where the exact component evidence requires them.
+4. Record the publisher's self-review of the exact binary, source archive,
+   notices, and unresolved license questions, including scope, evidence,
+   limitations, findings, and a dated conclusion. Obtain legal advice if
+   unresolved questions require legal interpretation. An external audit is
+   optional and is not recorded here as a release prerequisite.
+5. Obtain and record publisher approval separately. Publisher reports that
+   the checked-in manifest CN matches Partner Center; retain verification
+   evidence with the final release record.
+6. Publish the exact reviewed corresponding source at a durable public URL.
+   Verify access, checksums, reassembly if split, and the required retention
+   period before adding the offer to the binary.
+7. Rebuild the MSIX after any notice, source, recipe, or identity change.
+   Re-run package verification and update all run IDs, hashes, sizes, and
+   URLs. Do not reuse the hashes in this working paper for a changed build.
+
+PUBLISHER SELF-REVIEW RECORD (OPEN)
+
+Reviewer type: Publisher self-review on 2026-12-21. No external auditor was
+commissioned.
+Independence: Not independent; this record is not an external audit or legal
+opinion.
+Scope completed: Packaging script and notice review; inspection of the
+unsigned local validation MSIX for its root notice, DLL inventory, selected
+Qt/EJS assets, and selected runtime file versions.
+Scope still open: Complete binary-to-source/license closure; resolution of
+FFmpeg/VLC candidate notices; applicable Visual C++ redistribution rights;
+exact source archive correspondence and durable public source offer.
+Publisher reports that the Partner Center identity was checked and matched
+the manifest CN on 2026-12-21; independent evidence was not provided.
+Follow-up on 2026-12-21: Publisher is unsure whether a qualifying Visual
+Studio license applies to the bundled VC++ runtime. The current local MSIX
+remains unsigned; no matching Publisher certificate was found in the
+CurrentUser or LocalMachine personal stores. This is not a Store-submission
+signing blocker: Microsoft Learn states that Microsoft re-signs MSIX packages
+after Store certification at no charge. A local certificate may be needed for
+trusted local installation or testing. The current-source unsigned test
+package was run through the elevated WACK command-line interface on
+2026-12-21. Report:
+artifacts/wack/KielPlay-WACK-2026-12-21-elevated-cli-r3.xml.
+The report records OVERALL_RESULT=PASS, PARTIAL_RUN=FALSE, and WACK version
+10.0.18362.1 on Windows 11 Pro 10.0.22631.0. This is not a clean all-checks
+pass: two optional tests failed. "Install signed driver and executable files"
+failed with PathTooLongException; "Blocked executables" reported launch-process
+API references in bundled Qt, VLC, Python, Node, .NET and application files
+and also hit PathTooLongException. The CLI trace further records that the
+final ExtractFilesFromPackage cleanup failed with PathTooLongException after
+the initial extraction succeeded. The overall PASS must be read with these
+optional-test and infrastructure caveats; investigate the flagged API
+references and path-length issues before treating the package as ready.
+This unsigned validation package is not a release candidate.
+Follow-up on 2026-12-22: a fresh unsigned local MSIX was built after
+shortening the source-notice candidate directory keys. Its SHA-256 is
+c2ba223c0bb6052711f2a59dbfd4e1ee1392eed46dc5d1ea7e562b8fec49c1db
+(315,824,748 bytes). The exact media verifier matched 9 FFmpeg runtime files,
+577 VLC runtime files, the FFmpeg license, 280 FFmpeg notice candidates, and
+271 VLC notice candidates. The longest package-relative path is 163
+characters; the manifest declares VCLibs 14.0.33728.0 and the package
+contains no app-local VC/UCRT runtime DLLs. This package was built from the
+local working tree and has not been matched to a complete public source
+archive. WACK has not been rerun: the installed appcert.exe requires an
+elevated process, which was unavailable in this session. The 2026-12-21 WACK
+report therefore remains the only WACK result and does not validate this
+newer package.
+A later full `python -m pytest -q tests` run passed: 230 tests and 32
+subtests. This supersedes the earlier timing-sensitive failure recorded
+above; the WACK and licensing limitations remain unchanged.
+Self-review conclusion: Technical work remains incomplete. The validation
+package is not approved for distribution.
+Build-gate decision: Publisher requested removal of the -ValidationOnly
+hard stop on 2026-12-21. This build-script change is not release approval.
+Publisher approval and date: Not recorded
+Rights-holder authority to choose GPLv3: Publisher reports yes on
+2026-12-21; this self-report has not been independently verified
+Project license selection: Publisher instructed to retain GPL-2.0-or-later;
+no root LICENSE upgrade is made. This does not resolve third-party
+compatibility or authorize a claim that the complete MSIX is GPLv3.
+Release authorization: Not granted
+
+PRIMARY REFERENCES
+
+* Pinned project files: LICENSE; packaging/THIRD_PARTY_NOTICES.txt;
+  requirements-msix.txt; requirements-build.txt;
+  packaging/build_msix.ps1; packaging/copy_dependency_licenses.py;
+  packaging/SOURCE-OFFER-DRAFT.txt.
+* FFmpeg source revision:
+  https://github.com/FFmpeg/FFmpeg/tree/6bbc22dc09c214b2f5334afa30167fa1990eb5df
+* Pinned FFmpeg GPL build configuration:
+  packaging/source-build/ffmpeg-builds/variants/defaults-gpl.sh
+* VLC source revision:
+  https://github.com/videolan/vlc/tree/c650ce1a4e352cc04192229a8878b8b6c312527d
+* Pinned VLC build procedure:
+  packaging/source-build/vlc/build-vlc-source.sh
+* yt-dlp-ejs 0.8.0 release metadata:
+  https://pypi.org/project/yt-dlp-ejs/0.8.0/
+* PyInstaller 6.22.3 license terms:
+  https://github.com/pyinstaller/pyinstaller/blob/v6.22.3/COPYING.txt
+* PySide6 6.12.1 package metadata:
+  https://pypi.org/project/PySide6/6.12.1/
+* Node.js v24.13.1 source and bundled license:
+  https://github.com/nodejs/node/tree/v24.13.1
+* Microsoft Visual C++ redistributable guidance:
+  https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
+* Microsoft Visual Studio license terms:
+  https://visualstudio.microsoft.com/license-terms/
