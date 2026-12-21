@@ -305,11 +305,11 @@ try {
     $lgpl21Candidates = @(
         $vlcNoticeIndex | Where-Object {
             $_.source_archive -match "^additional/vlc-source-[^/]+\.tar\.gz$" -and
-            $_.archive_path -match "(^|/)COPYING\.LIB$"
+            $_.archive_path -ceq "COPYING.LIB"
         }
     )
     if ($lgpl21Candidates.Count -ne 1 -or
-        $lgpl21Candidates[0].collected_path -notmatch "^files/[^/]+/[^/]+/COPYING\.LIB$") {
+        $lgpl21Candidates[0].collected_path -notmatch "^files/[^/]+/COPYING\.LIB$") {
         throw "Expected one root COPYING.LIB from the pinned VLC source archive."
     }
     $vlcLgpl21Source = Join-Path $VlcSourceNoticesDirectory `

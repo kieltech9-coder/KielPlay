@@ -393,6 +393,7 @@ class MediaArtifactPackagingTests(unittest.TestCase):
         vlc_source = self.root / "vlc-source.tar.gz"
         with tarfile.open(vlc_source, "w:gz") as archive:
             for name, data in (
+                ("COPYING.LIB", b"root LGPL license"),
                 ("vlc/COPYING.LIB", b"LGPL license"),
                 ("vlc/COPYING3", b"GPLv3 license"),
                 ("vlc/UNLICENSE", b"Unlicense"),
@@ -419,8 +420,20 @@ class MediaArtifactPackagingTests(unittest.TestCase):
         index = (output / "VLC-SOURCE-NOTICE-CANDIDATES.csv").read_text(
             encoding="utf-8"
         )
+        index_rows = list(csv.DictReader(index.splitlines()))
         readme = (output / "README.txt").read_text(encoding="utf-8")
         self.assertIn("additional/vlc-source.tar.gz", index)
+        root_vlc_licenses = [
+            row
+            for row in index_rows
+            if row["source_archive"] == "additional/vlc-source.tar.gz"
+            and row["archive_path"] == "COPYING.LIB"
+        ]
+        self.assertEqual(len(root_vlc_licenses), 1)
+        self.assertRegex(
+            root_vlc_licenses[0]["collected_path"],
+            r"^files/[0-9a-f]{16}/COPYING\.LIB$",
+        )
         self.assertIn("Duplicate archive contents skipped: 1", readme)
         self.assertIn("Scanned unique source archives: 2", readme)
         self.assertIn("Loose inputs scanned: 3", readme)
