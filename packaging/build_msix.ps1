@@ -21,6 +21,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $manifestPath = Join-Path $PSScriptRoot "Package.appxmanifest"
 $systemPython = Get-Command python -ErrorAction Stop
@@ -111,6 +112,15 @@ $pythonVersion = & $systemPython.Source --version
 if ($pythonVersion -notmatch "Python 3\.12\.") {
     throw "The MSIX build currently requires Python 3.12; found $pythonVersion"
 }
+$pythonBasePrefix = & $systemPython.Source -c "import sys; print(sys.base_prefix)"
+if ($LASTEXITCODE -ne 0 -or -not $pythonBasePrefix) {
+    throw "Could not determine the base installation directory for Python."
+}
+$pythonBasePrefix = $pythonBasePrefix.Trim()
+$pythonLicense = Join-Path $pythonBasePrefix "LICENSE.txt"
+if (-not (Test-Path -LiteralPath $pythonLicense)) {
+    throw "The Python runtime license file is missing: $pythonLicense"
+}
 
 $venvDirectory = Join-Path $projectRoot ".venv-msix"
 $buildPython = Join-Path $venvDirectory "Scripts\python.exe"
@@ -171,6 +181,27 @@ try {
 
     $nugetRootOutput = & $dotnetCommand.Source nuget locals global-packages --list
     $nugetRoot = ($nugetRootOutput -replace "^global-packages:\s*", "").Trim()
+    $hostFxrPath = Join-Path $helperDirectory "hostfxr.dll"
+    if (-not (Test-Path -LiteralPath $hostFxrPath -PathType Leaf)) {
+        throw "The published .NET runtime is missing hostfxr.dll: $hostFxrPath"
+    }
+    $runtimeProductVersion = (Get-Item -LiteralPath $hostFxrPath).VersionInfo.ProductVersion
+    if ($runtimeProductVersion -notmatch "^(\d+\.\d+\.\d+)") {
+        throw "Could not determine the version from the published hostfxr.dll: $runtimeProductVersion"
+    }
+    $dotnetRuntimeVersion = $Matches[1]
+    $dotnetRuntimeLicenseSource = Join-Path `
+        $nugetRoot "microsoft.netcore.app.runtime.win-x64\$dotnetRuntimeVersion"
+    foreach ($runtimeNoticeName in @(
+        "LICENSE.TXT",
+        "THIRD-PARTY-NOTICES.TXT"
+    )) {
+        if (-not (Test-Path -LiteralPath `
+            (Join-Path $dotnetRuntimeLicenseSource $runtimeNoticeName) `
+            -PathType Leaf)) {
+            throw "The .NET runtime license file is missing: $runtimeNoticeName"
+        }
+    }
     $webView2LicenseSource = Join-Path $nugetRoot `
         "microsoft.web.webview2\1.0.4370.26"
     $webView2LicenseDirectory = Join-Path `
@@ -182,6 +213,17 @@ try {
             throw "WebView2 license file is missing: $noticePath"
         }
         Copy-Item -LiteralPath $noticePath -Destination $webView2LicenseDirectory
+    }
+    $dotnetRuntimeLicenseDirectory = Join-Path `
+        $packageDirectory "licenses\DotNetRuntime"
+    New-Item -ItemType Directory -Path $dotnetRuntimeLicenseDirectory -Force | Out-Null
+    foreach ($runtimeNoticeName in @(
+        "LICENSE.TXT",
+        "THIRD-PARTY-NOTICES.TXT"
+    )) {
+        Copy-Item -LiteralPath `
+            (Join-Path $dotnetRuntimeLicenseSource $runtimeNoticeName) `
+            -Destination $dotnetRuntimeLicenseDirectory
     }
 
     $pyinstallerArguments = @(
@@ -247,6 +289,29 @@ try {
     $licenseDirectory = Join-Path $packageDirectory "licenses\FFmpeg"
     New-Item -ItemType Directory -Path $licenseDirectory -Force | Out-Null
     Copy-Item -LiteralPath $ffmpegLicense -Destination $licenseDirectory
+    $vlcLicenseDirectory = Join-Path $packageDirectory "licenses\VLC"
+    New-Item -ItemType Directory -Path $vlcLicenseDirectory -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $stagedVlc "COPYING.txt") `
+        -Destination (Join-Path $vlcLicenseDirectory "COPYING.txt")
+    $vlcNoticeIndex = Import-Csv -LiteralPath (Join-Path `
+        $VlcSourceNoticesDirectory "VLC-SOURCE-NOTICE-CANDIDATES.csv")
+    $lgpl21Candidates = @(
+        $vlcNoticeIndex | Where-Object {
+            $_.source_archive -match "^additional/vlc-source-[^/]+\.tar\.gz$" -and
+            $_.archive_path -match "(^|/)COPYING\.LIB$"
+        }
+    )
+    if ($lgpl21Candidates.Count -ne 1 -or
+        $lgpl21Candidates[0].collected_path -notmatch "^files/[^/]+/[^/]+/COPYING\.LIB$") {
+        throw "Expected one root COPYING.LIB from the pinned VLC source archive."
+    }
+    $vlcLgpl21Source = Join-Path $VlcSourceNoticesDirectory `
+        ($lgpl21Candidates[0].collected_path -replace "/", "\")
+    if (-not (Test-Path -LiteralPath $vlcLgpl21Source -PathType Leaf)) {
+        throw "The pinned VLC LGPL-2.1 license text is missing: $vlcLgpl21Source"
+    }
+    Copy-Item -LiteralPath $vlcLgpl21Source `
+        -Destination (Join-Path $vlcLicenseDirectory "COPYING.LIB")
     $nodeLicenseDirectory = Join-Path $packageDirectory "licenses\Node"
     New-Item -ItemType Directory -Path $nodeLicenseDirectory -Force | Out-Null
     Copy-Item -LiteralPath $nodeLicense -Destination $nodeLicenseDirectory
@@ -256,10 +321,15 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "Collecting Python dependency licenses failed."
     }
+    $pythonRuntimeLicenseDirectory = Join-Path `
+        $packageDirectory "licenses\PythonRuntime"
+    New-Item -ItemType Directory -Path $pythonRuntimeLicenseDirectory -Force | Out-Null
+    Copy-Item -LiteralPath $pythonLicense `
+        -Destination (Join-Path $pythonRuntimeLicenseDirectory "LICENSE.txt")
     Copy-Item -LiteralPath (Join-Path $projectRoot "LICENSE") `
         -Destination $packageDirectory
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "THIRD_PARTY_NOTICES.txt") `
-        -Destination $packageDirectory
+        -Destination (Join-Path $packageDirectory "THIRD-PARTY-NOTICES.txt")
     $ffmpegNoticeDestination = Join-Path `
         $packageDirectory "licenses\FFmpeg-Source-Candidates"
     New-Item -ItemType Directory -Path $ffmpegNoticeDestination -Force | Out-Null
@@ -272,6 +342,30 @@ try {
         -Destination $vlcNoticeDestination -Recurse -Force
     Copy-Item -LiteralPath $manifestPath `
         -Destination (Join-Path $packageDirectory "AppxManifest.xml")
+
+    $nativeDllInventory = Join-Path `
+        $packageDirectory "licenses\NATIVE-DLL-INVENTORY.txt"
+    $nativeDlls = Get-ChildItem -LiteralPath $packageDirectory `
+        -Filter "*.dll" -File -Recurse |
+        Sort-Object -Property FullName
+    $nativeDllInventoryLines = @(
+        "SHA-256 inventory of DLL files staged in this package."
+        "This inventory identifies files; it does not determine license applicability."
+        ""
+    )
+    foreach ($nativeDll in $nativeDlls) {
+        $relativePath = $nativeDll.FullName.Substring(
+            $packageDirectory.Length
+        ).TrimStart("\")
+        $digest = (Get-FileHash -LiteralPath $nativeDll.FullName `
+            -Algorithm SHA256).Hash.ToLowerInvariant()
+        $nativeDllInventoryLines += "$digest  $relativePath"
+    }
+    [System.IO.File]::WriteAllLines(
+        $nativeDllInventory,
+        $nativeDllInventoryLines,
+        [System.Text.Encoding]::UTF8
+    )
 
     $assetDirectory = Join-Path $packageDirectory "Assets"
     & $buildPython `
@@ -301,8 +395,14 @@ try {
         "node.exe",
         "youtube_webview\publish\YoutubeWebViewHost.exe",
         "LICENSE",
-        "THIRD_PARTY_NOTICES.txt",
+        "THIRD-PARTY-NOTICES.txt",
         "licenses\FFmpeg\LICENSE.txt",
+        "licenses\VLC\COPYING.txt",
+        "licenses\VLC\COPYING.LIB",
+        "licenses\PythonRuntime\LICENSE.txt",
+        "licenses\DotNetRuntime\LICENSE.TXT",
+        "licenses\DotNetRuntime\THIRD-PARTY-NOTICES.TXT",
+        "licenses\NATIVE-DLL-INVENTORY.txt",
         "licenses\Node\Node-v24.13.1-LICENSE.txt"
     )) {
         if (-not (Test-Path -LiteralPath (Join-Path $verificationDirectory $requiredPackageFile))) {
