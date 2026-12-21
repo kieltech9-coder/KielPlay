@@ -20,11 +20,13 @@ Publisher: Onyekwere Ezekiel, operating as KielTech
 Publisher country: Nigeria
 Privacy/source-offer contact: kieltechsupport@gmail.com
 
-The validation build records currently identify FFmpeg source workflow run
-50206229654 (win64/gpl-shared), VLC source workflow run 50405661396, and
-validation MSIX workflow run 50530600334. A corresponding-source candidate
-was assembled from those runs and records the MSIX hash. It is not a public
-source offer or a submission package.
+The latest validation chain recorded in this draft uses FFmpeg source workflow
+run 50206229654 (win64/gpl-shared), VLC source workflow run 50619907695, and
+validation MSIX workflow run 50624108989. Matching corresponding-source
+candidate run 50625818264 verifies the candidate against that validation MSIX.
+These are validation artifacts only, not a public source offer or Store
+submission. Rebuild and update these identifiers and hashes for any later
+release candidate.
 
 The complete applicable third-party notice set and binary-to-source
 dependency closure have not yet been independently reviewed. Before

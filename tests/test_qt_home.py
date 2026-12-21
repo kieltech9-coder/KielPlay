@@ -85,6 +85,8 @@ from kielplay_qt import (
     configure_vlc_runtime,
     download_runtime_options,
     find_usable_ffmpeg,
+    is_youtube_download_info,
+    is_youtube_download_url,
     present_startup_window,
 )
 
@@ -2165,7 +2167,7 @@ class PlayerLoadingPresentationTests(unittest.TestCase):
         window.thread_pool.start = lambda _worker: None
 
         with patch.object(window, "update_player_cover"):
-            window.play_video_item({
+            window.play_home_item({
                 "title": "Sample video",
                 "local_path": "C:\\Videos\\sample.mp4",
             })
@@ -3675,6 +3677,17 @@ class PlayerLoadingPresentationTests(unittest.TestCase):
         window.fetch_download_formats()
         self.assertIn("HTTP or HTTPS", window.download_status_label.text())
 
+        request_id = window.download_fetch_request_id
+        window.download_url_input.setText(
+            "https://music.youtube.com/watch?v=example"
+        )
+        window.fetch_download_formats()
+        self.assertIn(
+            "YouTube downloads are disabled",
+            window.download_status_label.text(),
+        )
+        self.assertEqual(window.download_fetch_request_id, request_id)
+
         url = "https://example.test/video"
         window.download_url_input.setText(url)
         window.current_download_url = url
@@ -4450,7 +4463,7 @@ class PlaylistMigrationTests(unittest.TestCase):
             self.qt_app.processEvents()
 
             self.assertGreater(
-                window.sidebar_navigation_scroll.verticalScrollBar().maximum(),
+                window.playlist_sidebar_list.verticalScrollBar().maximum(),
                 0,
             )
             self.assertTrue(window.sidebar_buttons["Settings"].isVisible())
@@ -5028,8 +5041,10 @@ class VideoLibraryPageTests(unittest.TestCase):
             window.render_video_library_items()
             window.content_stack.setCurrentWidget(window.video_library_page)
             window.resize(1100, 700)
-            window.show()
-            self.qt_app.processEvents()
+            with patch.object(window, "refresh_video_library"):
+                window.show()
+                window.activateWindow()
+                self.qt_app.processEvents()
 
             item = window.video_library_list.item(0)
             checkbox_rect = (
@@ -5265,8 +5280,10 @@ class VideoLibraryPageTests(unittest.TestCase):
                 window.video_library_results_stack
             )
             window.render_video_library_items()
-            window.show()
-            self.qt_app.processEvents()
+            with patch.object(window, "refresh_video_library"):
+                window.show()
+                window.activateWindow()
+                self.qt_app.processEvents()
             item = window.video_library_list.item(0)
             card_rect = window.video_library_list.visualItemRect(item)
             play_position = VideoLibraryCardDelegate.play_button_rect(
@@ -5542,10 +5559,13 @@ class MusicLibraryPageTests(unittest.TestCase):
             ] = {"title": "Second song"}
             window.render_music_library_items()
             self.assertTrue(window.music_selection_toolbar.isHidden())
+            with patch.object(window, "refresh_video_library"):
+                window.show()
+                self.qt_app.processEvents()
             window.content_stack.setCurrentWidget(
                 window.music_library_page
             )
-            window.show()
+            window.activateWindow()
             self.qt_app.processEvents()
 
             item = window.music_list_items[window.music_entry_key(path)]
@@ -5623,8 +5643,11 @@ class MusicLibraryPageTests(unittest.TestCase):
         window.current_video_item = dict(third)
         window.refresh_play_queue()
         window.resize(1000, 700)
+        with patch.object(window, "refresh_video_library"):
+            window.show()
+            self.qt_app.processEvents()
         window.content_stack.setCurrentWidget(window.play_queue_page)
-        window.show()
+        window.activateWindow()
         self.qt_app.processEvents()
 
         self.assertTrue(window.play_queue_selection_toolbar.isHidden())
@@ -6086,8 +6109,11 @@ class MusicLibraryPageTests(unittest.TestCase):
                 root,
                 {},
             )
-            window.show()
+            with patch.object(window, "refresh_video_library"):
+                window.show()
+                self.qt_app.processEvents()
             window.content_stack.setCurrentWidget(window.music_library_page)
+            window.activateWindow()
             for index, artist in enumerate(
                 ("@dj_odinho", "24kGolden", "Akon", "Berri-Tiga")
             ):
@@ -6736,6 +6762,79 @@ class HistoryMigrationTests(unittest.TestCase):
 
 
 class DownloaderWorkerTests(unittest.TestCase):
+    def test_youtube_download_url_and_extractor_detection(self):
+        for url in (
+            "https://www.youtube.com/watch?v=example",
+            "https://youtu.be/example",
+            "https://music.youtube.com/watch?v=example",
+            "https://r1.googlevideo.com/videoplayback",
+        ):
+            with self.subTest(url=url):
+                self.assertTrue(is_youtube_download_url(url))
+
+        self.assertFalse(
+            is_youtube_download_url("https://youtube.com.example.test/video")
+        )
+        self.assertFalse(
+            is_youtube_download_url("https://example.test/video")
+        )
+        self.assertTrue(is_youtube_download_info({
+            "extractor_key": "YoutubeTab",
+            "webpage_url": "https://example.test/redirect",
+        }))
+
+    def test_format_worker_blocks_youtube_urls_before_extraction(self):
+        worker = DownloadFormatWorker(
+            11,
+            "https://youtu.be/example",
+        )
+        failures = []
+        worker.signals.failed.connect(lambda *args: failures.append(args))
+
+        worker.run()
+
+        self.assertEqual(failures[0][0], 11)
+        self.assertIn("YouTube downloads are disabled", failures[0][1])
+
+    def test_format_worker_blocks_youtube_extractor_results(self):
+        class FakeYtDlp:
+            def __init__(self, _options):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def extract_info(self, _url, download=False):
+                return {
+                    "title": "Sample",
+                    "extractor_key": "Youtube",
+                    "formats": [],
+                }
+
+        fake_module = ModuleType("yt_dlp")
+        fake_module.YoutubeDL = FakeYtDlp
+        worker = DownloadFormatWorker(
+            12,
+            "https://example.test/redirect",
+        )
+        loaded = []
+        failures = []
+        worker.signals.loaded.connect(lambda *args: loaded.append(args))
+        worker.signals.failed.connect(lambda *args: failures.append(args))
+
+        with patch.dict(sys.modules, {"yt_dlp": fake_module}), patch(
+            "kielplay_qt.download_runtime_options",
+            return_value={},
+        ):
+            worker.run()
+
+        self.assertEqual(loaded, [])
+        self.assertEqual(failures[0][0], 12)
+        self.assertIn("YouTube downloads are disabled", failures[0][1])
+
     @classmethod
     def setUpClass(cls):
         cls.qt_app = QApplication.instance() or QApplication([])
@@ -7071,6 +7170,51 @@ class DownloaderWorkerTests(unittest.TestCase):
         self.assertEqual(progress[0][0:2], (4, 50))
         self.assertEqual(progress[1][0:2], (4, 100))
         self.assertEqual(len(completed), 1)
+
+    def test_download_worker_rejects_youtube_extractor_results(self):
+        seen = {}
+
+        class FakeYtDlp:
+            def __init__(self, options):
+                seen["options"] = options
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def download(self, _urls):
+                seen["reason"] = seen["options"]["match_filter"]({
+                    "extractor_key": "Youtube",
+                    "webpage_url": "https://www.youtube.com/watch?v=example",
+                })
+
+        fake_module = ModuleType("yt_dlp")
+        fake_module.YoutubeDL = FakeYtDlp
+        job = {
+            "id": 13,
+            "url": "https://example.test/redirect",
+            "format": "best",
+            "is_playlist": False,
+        }
+        with tempfile.TemporaryDirectory() as output_dir:
+            worker = DownloadWorker(job, output_dir)
+            completed = []
+            failures = []
+            worker.signals.completed.connect(lambda *args: completed.append(args))
+            worker.signals.failed.connect(lambda *args: failures.append(args))
+
+            with patch.dict(sys.modules, {"yt_dlp": fake_module}), patch(
+                "kielplay_qt.download_runtime_options",
+                return_value={},
+            ):
+                worker.run()
+
+        self.assertEqual(completed, [])
+        self.assertEqual(failures[0][0], 13)
+        self.assertIn("YouTube downloads are disabled", failures[0][1])
+        self.assertTrue(seen["reason"])
 
     def test_download_worker_pauses_progress_until_resumed(self):
         worker = DownloadWorker({"id": 21}, ".")

@@ -66,7 +66,8 @@ when the feed is re-enabled. The Play Queue highlights the current item and
 provides quick ways to browse Video Library or Downloads when empty.
 The Downloader's “Paste & inspect” action reads a link from the clipboard and
 extracts selectable formats from sites supported by `yt-dlp`, direct media
-links, and non-DRM HLS/DASH streams. Support varies by source; no downloader
+links, and non-DRM HLS/DASH streams. YouTube downloads are disabled; use the
+embedded player for YouTube playback. Support varies by source; no downloader
 works with every site. KielPlay does not bypass DRM, paywalls, sign-in
 requirements, or access-denied responses. Download only media you own, are
 licensed to use, or whose creator or platform permits downloading. Choose a

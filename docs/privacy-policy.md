@@ -4,11 +4,11 @@ title: KielPlay Privacy Policy
 permalink: /privacy-policy/
 ---
 
-**Effective date: December 19, 2026**
+**Effective date: December 20, 2026**
 
 This policy describes how the current KielPlay Windows desktop application
 handles information. It is based on the application's behavior reviewed on
-December 19, 2026.
+December 20, 2026.
 
 ## Publisher and contact
 
@@ -35,13 +35,14 @@ following information to provide its features:
   terms or page tokens to its former Cloudflare search service or catalog
   providers in this version. If Home discovery is reintroduced, this policy
   will be updated to describe its data flows before that feature is enabled.
-* **Media URLs:** when a user asks KielPlay to inspect or download a URL,
-  yt-dlp or the selected provider makes requests to that URL's service. The
-  service may receive the URL, IP address, and ordinary request/device
-  information. YouTube playback uses YouTube's embedded player in Microsoft
-  Edge WebView2, which connects to YouTube/Google. If a user signs in to
-  YouTube in that player, Google handles the sign-in; KielPlay does not
-  receive the user's Google password.
+* **Media URLs:** when a user asks KielPlay to inspect or download a supported
+  media URL, yt-dlp or the selected provider makes requests to that URL's
+  service. YouTube URLs are blocked by the downloader; YouTube playback uses
+  YouTube's embedded player in Microsoft Edge WebView2, which connects to
+  YouTube/Google. The service may receive the URL, IP address, and ordinary
+  request/device information. If a user signs in to YouTube in that player,
+  Google handles the sign-in; KielPlay does not receive the user's Google
+  password.
 * **Optional music artwork lookup:** this setting is off by default. When
   enabled, KielPlay sends a local track's title, artist, and album information
   to Apple's iTunes Search API to find artwork. KielPlay downloads matching
@@ -59,14 +60,14 @@ Downloads are saved to the folder selected by the user.
 ## Third-party services
 
 Depending on the feature used, KielPlay may connect to Google and YouTube
-when a user plays or downloads YouTube content, Apple iTunes Search when the
-optional music-artwork lookup is enabled, and the media service identified
-by a URL the user chooses to inspect or download. The disabled Home catalog
-does not currently request results from its former catalog providers. These
-providers receive the requests needed to deliver a feature when it is used
-and may process data under their own privacy policies and terms. YouTube
-playback and WebView2 may also store site data or cookies in the WebView2
-user-data profile on the device.
+when a user plays YouTube content, Apple iTunes Search when the optional
+music-artwork lookup is enabled, and the media service identified by a URL a
+user chooses to inspect or download. YouTube URLs are not supported by the
+downloader. The disabled Home catalog does not currently request results from
+its former catalog providers. These providers receive the requests needed to
+deliver a feature when it is used and may process data under their own privacy
+policies and terms. YouTube playback and WebView2 may also store site data or
+cookies in the WebView2 user-data profile on the device.
 
 KielPlay does not control the independent privacy practices, retention, or
 security of these providers. Users should review the policies of services

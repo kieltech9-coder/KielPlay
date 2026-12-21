@@ -57,6 +57,7 @@ from PySide6.QtGui import (
     QDesktopServices,
     QImage,
     QIcon,
+    QKeyEvent,
     QKeySequence,
     QPalette,
     QPainter,
@@ -215,6 +216,40 @@ class SelectionCheckBox(QCheckBox):
             )
             painter.drawLine(7, 12, 10, 15)
             painter.drawLine(10, 15, 17, 8)
+
+
+class SpacebarPlaybackEventFilter(QObject):
+    def __init__(self, window):
+        super().__init__(window)
+        self.window = window
+
+    def eventFilter(self, watched, event):
+        if (
+            not isinstance(event, QKeyEvent)
+            or event.type() != QEvent.Type.KeyPress
+            or event.key() != Qt.Key.Key_Space
+            or event.isAutoRepeat()
+            or not isinstance(watched, QWidget)
+            or watched.window() is not self.window
+        ):
+            return False
+
+        interactive_widgets = (
+            QAbstractButton,
+            QAbstractItemView,
+            QComboBox,
+            QLineEdit,
+            QSlider,
+        )
+        focused = QApplication.focusWidget()
+        if isinstance(focused, interactive_widgets) or isinstance(
+            watched, interactive_widgets
+        ):
+            return False
+
+        event.accept()
+        self.window.toggle_playback()
+        return True
 
 
 class MusicTrackRowWidget(QWidget):
@@ -1424,6 +1459,51 @@ def download_error_message(error):
     return message
 
 
+YOUTUBE_DOWNLOAD_DISABLED_MESSAGE = (
+    "YouTube downloads are disabled in KielPlay. Use the embedded player, "
+    "or download media from another source only when permitted."
+)
+YOUTUBE_DOWNLOAD_HOSTS = (
+    "youtube.com",
+    "youtube-nocookie.com",
+    "youtu.be",
+    "googlevideo.com",
+)
+
+
+def is_youtube_download_url(url):
+    if not isinstance(url, str):
+        return False
+    try:
+        hostname = urlparse(url).hostname
+    except ValueError:
+        return False
+    if not hostname:
+        return False
+    hostname = hostname.rstrip(".").casefold()
+    return any(
+        hostname == domain or hostname.endswith(f".{domain}")
+        for domain in YOUTUBE_DOWNLOAD_HOSTS
+    )
+
+
+def is_youtube_download_info(info):
+    if not isinstance(info, dict):
+        return False
+    extractor = str(
+        info.get("extractor_key")
+        or info.get("ie_key")
+        or info.get("extractor")
+        or ""
+    ).casefold()
+    if extractor.startswith("youtube"):
+        return True
+    return any(
+        is_youtube_download_url(info.get(key))
+        for key in ("webpage_url", "original_url")
+    )
+
+
 def build_download_format_choices(info, ffmpeg_available=True):
     entries = info.get("entries")
     if info.get("_type") in ("playlist", "multi_video") and entries is not None:
@@ -1540,6 +1620,9 @@ class DownloadFormatWorker(QRunnable):
 
     def run(self):
         try:
+            if is_youtube_download_url(self.url):
+                raise ValueError(YOUTUBE_DOWNLOAD_DISABLED_MESSAGE)
+
             import yt_dlp
 
             options = download_runtime_options()
@@ -1547,6 +1630,8 @@ class DownloadFormatWorker(QRunnable):
                 info = ydl.extract_info(self.url, download=False)
             if not isinstance(info, dict):
                 raise ValueError("The link did not return media information.")
+            if is_youtube_download_info(info):
+                raise ValueError(YOUTUBE_DOWNLOAD_DISABLED_MESSAGE)
             title = str(info.get("title") or "Untitled media")
             choices = build_download_format_choices(
                 info,
@@ -2370,7 +2455,18 @@ class DownloadWorker(QRunnable):
                     )
                     return
 
+            if is_youtube_download_url(self.job.get("url")):
+                raise ValueError(YOUTUBE_DOWNLOAD_DISABLED_MESSAGE)
+
             import yt_dlp
+
+            youtube_download_blocked = threading.Event()
+
+            def reject_youtube_download(info, *, incomplete=False):
+                if is_youtube_download_info(info):
+                    youtube_download_blocked.set()
+                    return YOUTUBE_DOWNLOAD_DISABLED_MESSAGE
+                return None
 
             options = download_runtime_options()
             options.update({
@@ -2381,9 +2477,12 @@ class DownloadWorker(QRunnable):
                 "writethumbnail": True,
                 "windowsfilenames": os.name == "nt",
                 "progress_hooks": [self.report_progress],
+                "match_filter": reject_youtube_download,
             })
             with yt_dlp.YoutubeDL(options) as ydl:
                 ydl.download([self.job["url"]])
+            if youtube_download_blocked.is_set():
+                raise ValueError(YOUTUBE_DOWNLOAD_DISABLED_MESSAGE)
             self.wait_for_control()
         except DownloadCancelled:
             self.remove_partial_files()
@@ -5832,6 +5931,7 @@ class HomeWindow(QMainWindow):
         description = QLabel(
             "Paste a public link from a site supported by yt-dlp, or a direct "
             "MP4, WebM, or non-DRM HLS/DASH link, to inspect available formats. "
+            "YouTube downloads are disabled; use the embedded player instead. "
             "Support varies by source; no downloader works with every site. "
             "Download only media you own, have a license for, or whose "
             "creator or platform permits downloading. A public link alone "
@@ -9081,6 +9181,11 @@ class HomeWindow(QMainWindow):
         ):
             self.download_status_label.setText(
                 "Enter a valid HTTP or HTTPS media link."
+            )
+            return
+        if is_youtube_download_url(url):
+            self.download_status_label.setText(
+                YOUTUBE_DOWNLOAD_DISABLED_MESSAGE
             )
             return
 
@@ -13526,7 +13631,10 @@ class HomeWindow(QMainWindow):
         self.installEventFilter(self)
         app = QApplication.instance()
         if app is not None:
-            app.installEventFilter(self)
+            self.spacebar_playback_event_filter = (
+                SpacebarPlaybackEventFilter(self)
+            )
+            app.installEventFilter(self.spacebar_playback_event_filter)
         for widget in widgets:
             widget.installEventFilter(self)
             widget.setMouseTracking(True)
@@ -13576,25 +13684,6 @@ class HomeWindow(QMainWindow):
         ):
             self.player_surface_click_timer.stop()
             self.player_surface_click_release_suppressed = False
-        if (
-            event.type() == QEvent.Type.KeyPress
-            and event.key() == Qt.Key.Key_Space
-            and not event.isAutoRepeat()
-        ):
-            focused = QApplication.focusWidget()
-            if not isinstance(
-                focused,
-                (
-                    QAbstractButton,
-                    QAbstractItemView,
-                    QComboBox,
-                    QLineEdit,
-                    QSlider,
-                ),
-            ):
-                event.accept()
-                self.toggle_playback()
-                return True
         player_surfaces = (self.player_surface, self.player_overlay_host)
         if (
             watched in player_surfaces
@@ -15635,6 +15724,12 @@ class HomeWindow(QMainWindow):
         return f"{hours}:{minutes:02d}:{seconds:02d}"
 
     def closeEvent(self, event):
+        app = QApplication.instance()
+        if app is not None and hasattr(
+            self,
+            "spacebar_playback_event_filter",
+        ):
+            app.removeEventFilter(self.spacebar_playback_event_filter)
         self.windows_taskbar_thumbnail_toolbar.init_attempted = True
         if self.windows_taskbar_event_filter is not None:
             QApplication.instance().removeNativeEventFilter(
