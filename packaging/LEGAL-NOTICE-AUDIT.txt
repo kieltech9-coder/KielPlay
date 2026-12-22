@@ -19,36 +19,33 @@ validation package on its basis.
 
 REVIEW SCOPE AND IDENTIFIERS
 
-The latest unpublished validation evidence chain is:
+The latest unpublished validation MSIX evidence chain is:
 
-* KielPlay source commit: 620d760a50181bccf7b0df2e9776292688083889
+* KielPlay source commit: debef66a1c87feb381003dad513e750c010e0755
 * FFmpeg build workflow: 50206229654; recipe win64/gpl-shared
 * VLC build workflow: 50619907695; source revision
   c650ce1a4e352cc04192229a8878b8b6c312527d
-* Validation MSIX workflow: 50936050063
-* Source-candidate workflow: 50937691053
+* Validation MSIX workflow: 50954767743
 * Validation MSIX SHA-256:
-  fd7a8b60829af6bafd50f4bd6c4b2a1025697d720bc3e4a25cb1176523d9aba3
-* Source-candidate ZIP SHA-256:
-  01ffc43a0814d582b1025dfdb37d8e2fe6b9a93e6ff50d5463b6959adacf358d
-* Source-candidate archive size: 2,579,409,035 bytes; split into two parts.
+  acc693beafe2d1c42ddc4202927076d4ad37d1930f56ab2c14794d1eb748b056
+* MSIX artifact: ID 17503337994, 514,101,470 bytes; expires 2027-01-05
+* Small inventory artifact: ID 17503492793, 129,165 bytes; expires
+  2027-01-05
+* Inventory CSV SHA-256:
+  3f1d95d9067c7132712a3439d616e1412a581357d5601c5733e3c364210c703a
 
-Both artifacts are temporary GitHub Actions artifacts, not a public source
-offer. The source-candidate artifact is ID 17497377879, 2,579,419,995 bytes,
-and expires 2027-01-21. Its uploaded artifact ZIP SHA-256 is
-a4e5d8751e501bb8a3f7824c67ed13c69856688230e43a55639aa92ea5cb9a58. The
-validation MSIX artifact is ID 17496312188, 513,951,938 bytes including
-evidence, and expires 2027-01-05; its uploaded artifact ZIP SHA-256 is
-466f9f6e4727904e433aab0412c1bfda2dfd785af5aa2a51058f2aa5a705737c. These
-artifact ZIP digests are distinct from the source archive and standalone
-MSIX SHA-256 values above.
+The MSIX and inventory are temporary GitHub Actions artifacts, not a
+durable source offer. The existing source-candidate workflow (50937691053)
+belongs to the earlier source commit 620d760a50181bccf7b0df2e9776292688083889;
+it is not the corresponding source offer for this newer validation package.
+No public source offer has been created.
 
 METHOD AND EVIDENCE LIMITS
 
 This pass compared the pinned Python dependency manifests, packaging and
 license-copy scripts, repository license files, existing workflow evidence,
 and selected pinned upstream license/metadata sources. The latest CI
-verifier (run 50936050063) reported 9 FFmpeg runtime files and 573 VLC
+verifier (run 50954767743) reported 9 FFmpeg runtime files and 573 VLC
 runtime files, and verified 419 FFmpeg and 272 VLC notice candidates. The
 source-candidate assembly (run 50937691053) scanned 114 unique FFmpeg source
 archives, skipped 113 duplicate archives, and collected 417 candidate notice
@@ -62,19 +59,38 @@ does not establish complete binary-to-source/license closure or constitute
 an independent review. The CI counts above remain records from automated
 workflow verification.
 
-The inventory implementation was exercised by validation run 50952412542
-against source commit f633e43d40a8814e03c283e09938eca4df321969; the run
-completed successfully and uploaded MSIX artifact 17503710535, which expires
-2027-01-05. It generates a per-file SHA-256 inventory, PE file/product-version
-metadata, Python build-environment distribution metadata, and exact-byte
-matches against named source or intermediate build-output references. The
-inventory is tied to the MSIX hash and is checked again when assembling a
-source candidate. The detailed CSV and JSON rows from that run have not yet
-been reviewed in this working paper, and the Actions artifact is temporary.
-Unmatched files remain explicitly untraced; exact-byte matches do not resolve
-static archive members, transitive link dependencies, or applicable notice
-terms. A separate small inventory artifact is being added so the reports can
-be inspected without downloading the full MSIX artifact.
+The inventory was generated and reviewed for validation run 50954767743,
+source commit debef66a1c87feb381003dad513e750c010e0755. It covers all 2,048
+files in the exact MSIX (SHA-256 above): 2,038 have exact-byte matches to a
+named source or intermediate build-output reference, and 10 do not. The
+unmatched paths are AppxBlockMap.xml, AppxManifest.xml,
+[Content_Types].xml, Assets/Square150x150Logo.png, Assets/Square44x44Logo.png,
+Assets/StoreLogo.png, LICENSE, THIRD-PARTY-NOTICES.txt,
+licenses/NATIVE-DLL-INVENTORY.txt, and
+licenses/Node/Node-v24.13.1-LICENSE.txt. Their hashes and sizes are in the
+CSV; those files still need their generation/copy provenance recorded where
+relevant. Matching proves byte identity only, not complete source provenance
+or license applicability.
+
+The JSON records the package identity and these version observations:
+KielPlay 1.0.0.0; FFmpeg N-126039-g6bbc22dc09-20261218; VLC 3,0,17,4;
+CPython 3.12.10; PyInstaller 6.22.3; PySide6 and shiboken6 6.12.1;
+Node.js 24.13.1; .NET runtime 8.0.34; Microsoft.Web.WebView2 1.0.4370.26;
+and Microsoft.VCLibs.140.00.UWPDesktop minimum dependency version 14.0.33728.0.
+The WebView2 version is from the pinned NuGet package path; the VCLibs version
+is the declared framework dependency minimum, not a package-local DLL version.
+Python build-environment distributions and PE file/product version metadata
+are also recorded. The Python distribution list describes the build
+environment and is not proof that each listed package is shipped.
+
+The inventory is tied to the MSIX hash and is checked again when assembling
+a source candidate. The small inventory artifact allows review without
+downloading the 514 MB validation artifact. The CI verifier also confirmed
+the expected FFmpeg and VLC runtime file sets and candidate notice files.
+The exact package inventory does not resolve static archive members,
+transitive link dependencies, which candidate notices apply, or the license
+for every bundled component. FFmpeg/VLC license closure and required notice
+selection remain open.
 
 VERIFIED FACTS AND OPEN FINDINGS
 
@@ -541,12 +557,13 @@ submission or release was created.
 REQUIRED CLOSEOUT BEFORE RELEASE
 
 1. Confirm application copyright ownership and the project-level GPL grant.
-2. Extract the exact rebuilt MSIX and create a file-level inventory with
-   hashes. Verify the CPython license file and review the generated native
-   DLL inventory; record PyInstaller analysis, Python and .NET runtime
-   details, FFmpeg configure/build output, VLC plugin/module mapping, and
-   linked dependency closure. Identify any bundled VC++ redistributable and
-   include its applicable terms.
+2. The 2026-12-22 validation MSIX now has a CI-generated file-level hash and
+   version inventory. Reconcile its 10 unmatched files and review the
+   generated native DLL inventory. Still record PyInstaller analysis,
+   FFmpeg configure/build output, VLC plugin/module mapping, and linked
+   dependency closure. Identify any bundled VC++ redistributable and include
+   its applicable terms. Repeat this work for the final release package if
+   any package input changes.
 3. For each shipped component, link the exact binary to its pinned source,
    license expression/text, copyright notice, and applicable source/build
    materials. Resolve all candidate notices against that inventory. Add
@@ -575,7 +592,8 @@ Independence: Not independent; this record is not an external audit or legal
 opinion.
 Scope completed: Packaging script and notice review; inspection of the
 unsigned local validation MSIX for its root notice, DLL inventory, selected
-Qt/EJS assets, and selected runtime file versions.
+Qt/EJS assets, and selected runtime file versions; CI generation and review
+of a complete file-level inventory for validation MSIX run 50954767743.
 Scope still open: Complete binary-to-source/license closure; resolution of
 FFmpeg/VLC candidate notices; applicable Visual C++ redistribution rights;
 exact source archive correspondence and durable public source offer.
