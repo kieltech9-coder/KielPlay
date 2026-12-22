@@ -50,9 +50,8 @@ export KIELPLAY_LINK_MAP_KIND=ffmpeg
     test -s ffmpeg_g.o
     test "$(find maps -type f -name '*.map' | wc -l)" -eq 1
 
-    printf 'KIELPLAY_REAL_GCC=%q\nKIELPLAY_LINK_MAP_DIR=%q\nKIELPLAY_LINK_MAP_KIND=%q\n' \
-        "$KIELPLAY_REAL_GCC" "$KIELPLAY_LINK_MAP_DIR" "$KIELPLAY_LINK_MAP_KIND" \
-        > config
+    bash -c 'printf "KIELPLAY_REAL_GCC=%q\nKIELPLAY_LINK_MAP_DIR=%q\nKIELPLAY_LINK_MAP_KIND=%q\n" \
+        "$KIELPLAY_REAL_GCC" "$KIELPLAY_LINK_MAP_DIR" "$KIELPLAY_LINK_MAP_KIND" > config'
     env -i PATH="$work_dir:$PATH" bash ./x86_64-w64-mingw32-gcc \
         -o ffprobe_g.exe
     test -s maps/ffprobe.exe.map
