@@ -77,6 +77,10 @@ docker run --rm \
         export KIELPLAY_REAL_GXX="$(command -v x86_64-w64-mingw32-g++)"
         export KIELPLAY_LINK_MAP_DIR=/out/vlc-link-maps
         export KIELPLAY_LINK_MAP_KIND=vlc
+        printf 'KIELPLAY_REAL_GCC=%q\nKIELPLAY_REAL_GXX=%q\nKIELPLAY_LINK_MAP_DIR=%q\nKIELPLAY_LINK_MAP_KIND=%q\n' \
+            "$KIELPLAY_REAL_GCC" "$KIELPLAY_REAL_GXX" \
+            "$KIELPLAY_LINK_MAP_DIR" "$KIELPLAY_LINK_MAP_KIND" \
+            > /tmp/kielplay-link-map/config
         ln -s /tmp/kielplay-link-map/wrapper /tmp/kielplay-link-map/x86_64-w64-mingw32-gcc
         ln -s /tmp/kielplay-link-map/wrapper /tmp/kielplay-link-map/x86_64-w64-mingw32-g++
         export PATH="/tmp/kielplay-link-map:$PATH"

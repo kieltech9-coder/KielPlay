@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+wrapper_dir="$(cd "$(dirname "$0")" && pwd)"
+if [[ -f "$wrapper_dir/config" ]]; then
+    source "$wrapper_dir/config"
+fi
+
 compiler_name="$(basename "$0")"
 case "$compiler_name" in
     *-gcc|gcc)

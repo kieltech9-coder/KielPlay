@@ -18,7 +18,7 @@ fi
 
 rm -rf ffbuild
 mkdir ffbuild
-cp "$PWD/../../link-map-wrapper.sh" ffbuild/link-map-wrapper.sh
+cp "$PWD/../link-map-wrapper.sh" ffbuild/link-map-wrapper.sh
 
 FFMPEG_REPO="${FFMPEG_REPO:-https://github.com/FFmpeg/FFmpeg.git}"
 FFMPEG_REPO="${FFMPEG_REPO_OVERRIDE:-$FFMPEG_REPO}"
@@ -41,6 +41,10 @@ cat <<EOF >"$BUILD_SCRIPT"
         export KIELPLAY_REAL_GXX="\$(command -v x86_64-w64-mingw32-g++)"
         export KIELPLAY_LINK_MAP_DIR=/ffbuild/link-maps
         export KIELPLAY_LINK_MAP_KIND=ffmpeg
+        printf 'KIELPLAY_REAL_GCC=%q\nKIELPLAY_REAL_GXX=%q\nKIELPLAY_LINK_MAP_DIR=%q\nKIELPLAY_LINK_MAP_KIND=%q\n' \
+            "\$KIELPLAY_REAL_GCC" "\$KIELPLAY_REAL_GXX" \
+            "\$KIELPLAY_LINK_MAP_DIR" "\$KIELPLAY_LINK_MAP_KIND" \
+            > /tmp/kielplay-link-map/config
         ln -s /tmp/kielplay-link-map/wrapper /tmp/kielplay-link-map/x86_64-w64-mingw32-gcc
         ln -s /tmp/kielplay-link-map/wrapper /tmp/kielplay-link-map/x86_64-w64-mingw32-g++
         export PATH="/tmp/kielplay-link-map:\$PATH"
