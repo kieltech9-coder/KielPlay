@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import json
 import subprocess
@@ -156,6 +157,49 @@ class SourceBundleCandidateTests(unittest.TestCase):
                             f"{prefix}/{file.relative_to(root).as_posix()}",
                         )
         msix_hash = hashlib.sha256(self.msix.read_bytes()).hexdigest()
+        self.file_inventory = (
+            self.msix_artifact / "MSIX-PACKAGE-FILE-INVENTORY.csv"
+        )
+        with zipfile.ZipFile(self.msix) as package, self.file_inventory.open(
+            "w", newline="", encoding="utf-8"
+        ) as inventory_file:
+            writer = csv.writer(inventory_file)
+            writer.writerow(("package_path", "size_bytes", "sha256"))
+            package_infos = [
+                info for info in package.infolist() if not info.is_dir()
+            ]
+            for info in package_infos:
+                writer.writerow(
+                    (
+                        info.filename,
+                        info.file_size,
+                        hashlib.sha256(package.read(info.filename)).hexdigest(),
+                    )
+                )
+        (self.msix_artifact / "MSIX-COMPONENT-INVENTORY.json").write_text(
+            json.dumps(
+                {
+                    "msix": {
+                        "file": self.msix.name,
+                        "sha256": msix_hash,
+                        "package_file_count": len(package_infos),
+                    },
+                    "inventory": {
+                        "csv_sha256": hashlib.sha256(
+                            self.file_inventory.read_bytes()
+                        ).hexdigest()
+                    },
+                    "build_component_metadata": {
+                        "source_commit": COMMIT,
+                        "source_workflow_runs": {
+                            "ffmpeg": "101",
+                            "vlc": "202",
+                        },
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
         (self.msix_artifact / "MSIX-RUNTIME-VERIFICATION.txt").write_text(
             "Validation-only MSIX media runtime verification\n"
             f"MSIX SHA-256: {msix_hash}\n"
@@ -295,6 +339,14 @@ class SourceBundleCandidateTests(unittest.TestCase):
             self.assertIn(root + "build-inputs/vlc/vlc-build.log", names)
             self.assertIn(root + "build-inputs/vlc/VLC-PACKAGING.txt", names)
             self.assertIn(root + "source/THIRD_PARTY_NOTICES.txt", names)
+            self.assertIn(
+                root + "evidence/MSIX-PACKAGE-FILE-INVENTORY.csv",
+                names,
+            )
+            self.assertIn(
+                root + "evidence/MSIX-COMPONENT-INVENTORY.json",
+                names,
+            )
             self.assertNotIn(
                 root + "build-inputs/ffmpeg/build-materials/bin/ffmpeg.exe",
                 names,
@@ -303,6 +355,39 @@ class SourceBundleCandidateTests(unittest.TestCase):
             self.assertIn("NOT A PUBLIC SOURCE OFFER", status)
             self.assertIn("Validation MSIX SHA-256:", status)
         self.assertTrue((self.output / "candidate.zip.sha256").is_file())
+
+    def test_candidate_rejects_package_inventory_hash_mismatch(self) -> None:
+        with self.file_inventory.open(newline="", encoding="utf-8") as source:
+            rows = list(csv.DictReader(source))
+        rows[0]["sha256"] = "0" * 64
+        with self.file_inventory.open("w", newline="", encoding="utf-8") as output:
+            writer = csv.DictWriter(output, fieldnames=rows[0].keys())
+            writer.writeheader()
+            writer.writerows(rows)
+        component_path = self.msix_artifact / "MSIX-COMPONENT-INVENTORY.json"
+        component_data = json.loads(component_path.read_text(encoding="utf-8"))
+        component_data["inventory"]["csv_sha256"] = hashlib.sha256(
+            self.file_inventory.read_bytes()
+        ).hexdigest()
+        component_path.write_text(json.dumps(component_data), encoding="utf-8")
+
+        result = self._run()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("inventory hash mismatch", result.stderr)
+        self.assertFalse((self.output / "candidate.zip").exists())
+
+    def test_candidate_rejects_inventory_from_different_source_runs(self) -> None:
+        component_path = self.msix_artifact / "MSIX-COMPONENT-INVENTORY.json"
+        component_data = json.loads(component_path.read_text(encoding="utf-8"))
+        component_data["build_component_metadata"]["source_workflow_runs"][
+            "ffmpeg"
+        ] = "999"
+        component_path.write_text(json.dumps(component_data), encoding="utf-8")
+
+        result = self._run()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("different source workflow runs", result.stderr)
+        self.assertFalse((self.output / "candidate.zip").exists())
 
     def test_rejects_mismatched_msix_source_run_identity(self) -> None:
         result = self._run(ffmpeg_run_id="999")

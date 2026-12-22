@@ -1,5 +1,7 @@
 import argparse
 import csv
+import hashlib
+import json
 import re
 import shutil
 import sys
@@ -237,10 +239,17 @@ def read_msix_identity(
     artifact_root: Path,
     expected_ffmpeg_run: str,
     expected_vlc_run: str,
-) -> tuple[Path, str, Path, Path]:
+    expected_source_commit: str,
+) -> tuple[Path, str, Path, Path, Path, Path]:
     msix = find_unique_file(artifact_root, MSIX_NAME)
     verification = find_unique_file(artifact_root, "MSIX-RUNTIME-VERIFICATION.txt")
     validation_only = find_unique_file(artifact_root, "VALIDATION-ONLY.txt")
+    file_inventory = find_unique_file(
+        artifact_root, "MSIX-PACKAGE-FILE-INVENTORY.csv"
+    )
+    component_inventory = find_unique_file(
+        artifact_root, "MSIX-COMPONENT-INVENTORY.json"
+    )
     report = verification.read_text(encoding="utf-8")
     actual_msix_hash = sha256(msix)
     if f"MSIX SHA-256: {actual_msix_hash}" not in report:
@@ -263,7 +272,106 @@ def read_msix_identity(
         )
     if "validation" not in validation_only.read_text(encoding="utf-8").lower():
         raise RuntimeError("The MSIX artifact is not explicitly marked validation-only.")
-    return msix, actual_msix_hash, verification, validation_only
+    verify_package_inventory(
+        msix,
+        file_inventory,
+        component_inventory,
+        actual_msix_hash,
+        expected_ffmpeg_run,
+        expected_vlc_run,
+        expected_source_commit,
+    )
+    return (
+        msix,
+        actual_msix_hash,
+        verification,
+        validation_only,
+        file_inventory,
+        component_inventory,
+    )
+
+
+def verify_package_inventory(
+    msix: Path,
+    file_inventory: Path,
+    component_inventory: Path,
+    expected_msix_hash: str,
+    expected_ffmpeg_run: str,
+    expected_vlc_run: str,
+    expected_source_commit: str,
+) -> None:
+    try:
+        component_data = json.loads(component_inventory.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"MSIX component inventory is invalid: {error}") from error
+    if not isinstance(component_data, dict):
+        raise RuntimeError("MSIX component inventory must contain a JSON object.")
+    msix_data = component_data.get("msix", {})
+    inventory_data = component_data.get("inventory", {})
+    if not isinstance(msix_data, dict):
+        raise RuntimeError("MSIX component inventory has an invalid package record.")
+    if not isinstance(inventory_data, dict):
+        raise RuntimeError("MSIX component inventory has an invalid file inventory record.")
+    if (
+        msix_data.get("sha256") != expected_msix_hash
+        or msix_data.get("file") != msix.name
+    ):
+        raise RuntimeError("MSIX component inventory does not identify this exact package.")
+
+    with file_inventory.open(newline="", encoding="utf-8-sig") as source:
+        rows = list(csv.DictReader(source))
+    if inventory_data.get("csv_sha256") != sha256(file_inventory):
+        raise RuntimeError("MSIX package file inventory checksum does not match its metadata.")
+    build_metadata = component_data.get("build_component_metadata", {})
+    if not isinstance(build_metadata, dict):
+        raise RuntimeError("MSIX component inventory has invalid build metadata.")
+    source_runs = build_metadata.get("source_workflow_runs", {})
+    if not isinstance(source_runs, dict):
+        raise RuntimeError("MSIX component inventory has invalid source run metadata.")
+    if (
+        source_runs.get("ffmpeg") != expected_ffmpeg_run
+        or source_runs.get("vlc") != expected_vlc_run
+        or build_metadata.get("source_commit") != expected_source_commit
+    ):
+        raise RuntimeError(
+            "MSIX component inventory references different source workflow runs "
+            "or a different application commit."
+        )
+    paths = [row.get("package_path", "") for row in rows]
+    if not paths or len(paths) != len(set(paths)):
+        raise RuntimeError("MSIX package file inventory is empty or has duplicate paths.")
+    if len(paths) != msix_data.get("package_file_count"):
+        raise RuntimeError("MSIX package file inventory count does not match its metadata.")
+
+    with zipfile.ZipFile(msix) as package:
+        expected_paths = {
+            info.filename for info in package.infolist() if not info.is_dir()
+        }
+        if set(paths) != expected_paths:
+            missing = sorted(expected_paths - set(paths))
+            unexpected = sorted(set(paths) - expected_paths)
+            raise RuntimeError(
+                "MSIX file inventory does not cover the exact package contents. "
+                f"Missing: {missing[:10]}; unexpected: {unexpected[:10]}."
+            )
+        for row in rows:
+            name = row["package_path"]
+            if row.get("sha256") != sha256_zip_member(package, name):
+                raise RuntimeError(f"MSIX package file inventory hash mismatch: {name}")
+            try:
+                size = int(row["size_bytes"])
+            except (TypeError, ValueError) as error:
+                raise RuntimeError(f"Invalid file size in MSIX inventory: {name}") from error
+            if size != package.getinfo(name).file_size:
+                raise RuntimeError(f"MSIX package file inventory size mismatch: {name}")
+
+
+def sha256_zip_member(archive: zipfile.ZipFile, member: str) -> str:
+    digest = hashlib.sha256()
+    with archive.open(member) as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def write_candidate_readme(
@@ -458,10 +566,18 @@ def main() -> None:
             args.vlc_artifact_root.resolve(strict=True),
             candidate_root,
         )
-        msix, msix_hash, verification, validation_only = read_msix_identity(
+        (
+            msix,
+            msix_hash,
+            verification,
+            validation_only,
+            file_inventory,
+            component_inventory,
+        ) = read_msix_identity(
             args.msix_artifact_root.resolve(strict=True),
             args.ffmpeg_run_id,
             args.vlc_run_id,
+            args.app_source_commit,
         )
         with zipfile.ZipFile(msix) as package:
             verify_ffmpeg_license(
@@ -489,6 +605,8 @@ def main() -> None:
         evidence = candidate_root / "evidence"
         copy_file(verification, evidence / verification.name)
         copy_file(validation_only, evidence / validation_only.name)
+        copy_file(file_inventory, evidence / file_inventory.name)
+        copy_file(component_inventory, evidence / component_inventory.name)
         write_candidate_readme(
             candidate_root / "CANDIDATE-STATUS.txt",
             ffmpeg_run=args.ffmpeg_run_id,

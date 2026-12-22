@@ -489,6 +489,161 @@ try {
     if (Test-Path -LiteralPath (Join-Path $verificationDirectory "vlc\uninstall.exe")) {
         throw "The VLC uninstaller was unexpectedly included in the MSIX."
     }
+
+    $pythonDistributionJson = & $buildPython -c `
+        "import importlib.metadata as m, json; print(json.dumps([{'name': d.metadata.get('Name', ''), 'version': d.version, 'license_expression': d.metadata.get('License-Expression', ''), 'license_classifiers': [c for c in (d.metadata.get_all('Classifier') or []) if c.startswith('License ::')]} for d in m.distributions()], sort_keys=True))"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not capture installed Python distribution metadata."
+    }
+    $pythonDistributions = @(
+        ConvertFrom-Json -InputObject ($pythonDistributionJson -join [Environment]::NewLine)
+    )
+    $pyInstallerDistribution = $pythonDistributions |
+        Where-Object { $_.name -ieq "PyInstaller" } |
+        Select-Object -First 1
+    $pysideDistribution = $pythonDistributions |
+        Where-Object { $_.name -ieq "PySide6" } |
+        Select-Object -First 1
+    $shibokenDistribution = $pythonDistributions |
+        Where-Object { $_.name -ieq "shiboken6" } |
+        Select-Object -First 1
+    foreach ($requiredDistribution in @(
+        $pyInstallerDistribution,
+        $pysideDistribution,
+        $shibokenDistribution
+    )) {
+        if ($null -eq $requiredDistribution) {
+            throw "Required Python component metadata is missing from the build environment."
+        }
+    }
+    $ffmpegVersionLines = & $ffmpegPath -version 2>&1
+    if ($LASTEXITCODE -ne 0 -or -not $ffmpegVersionLines) {
+        throw "Could not read the FFmpeg version from the packaged build input."
+    }
+    $ffmpegVersion = ($ffmpegVersionLines | Select-Object -First 1).ToString().Trim()
+    $vlcVersion = (Get-Item -LiteralPath `
+        (Join-Path $VlcRuntimeDirectory "libvlc.dll")).VersionInfo.ProductVersion
+    if (-not $vlcVersion) {
+        $vlcVersion = "Not embedded in libvlc.dll PE version metadata"
+    }
+    $peVersionRows = foreach ($packageFile in Get-ChildItem `
+        -LiteralPath $verificationDirectory -File -Recurse |
+        Where-Object { $_.Extension -in @(".dll", ".exe", ".pyd") }) {
+        $fileVersionInfo = $packageFile.VersionInfo
+        [PSCustomObject]@{
+            package_path = $packageFile.FullName.Substring(
+                $verificationDirectory.Length
+            ).TrimStart("\").Replace("\", "/")
+            file_version = $fileVersionInfo.FileVersion
+            product_version = $fileVersionInfo.ProductVersion
+            company_name = $fileVersionInfo.CompanyName
+            original_filename = $fileVersionInfo.OriginalFilename
+        }
+    }
+    $peVersionsPath = Join-Path $workDirectory "MSIX-PE-FILE-VERSIONS.csv"
+    $peVersionRows | Export-Csv -LiteralPath $peVersionsPath `
+        -NoTypeInformation -Encoding UTF8
+    $buildMetadataPath = Join-Path $workDirectory "MSIX-BUILD-COMPONENTS.json"
+    $componentBuildMetadata = [ordered]@{
+        source_commit = $env:KIELPLAY_SOURCE_COMMIT
+        source_workflow_runs = [ordered]@{
+            ffmpeg = $env:FFMPEG_RUN_ID
+            vlc = $env:VLC_RUN_ID
+        }
+        versions = @(
+            [ordered]@{
+                name = "KielPlay"
+                version = $identityNode.GetAttribute("Version")
+                evidence = "MSIX AppxManifest identity"
+            },
+            [ordered]@{
+                name = "FFmpeg"
+                version = $ffmpegVersion
+                evidence = "ffmpeg.exe -version output"
+            },
+            [ordered]@{
+                name = "VLC"
+                version = $vlcVersion
+                evidence = "libvlc.dll PE product version"
+            },
+            [ordered]@{
+                name = "CPython"
+                version = $pythonVersion.Trim()
+                evidence = "MSIX build interpreter"
+            },
+            [ordered]@{
+                name = "PyInstaller"
+                version = $pyInstallerDistribution.version
+                evidence = "installed distribution metadata"
+            },
+            [ordered]@{
+                name = "PySide6"
+                version = $pysideDistribution.version
+                evidence = "installed distribution metadata"
+            },
+            [ordered]@{
+                name = "shiboken6"
+                version = $shibokenDistribution.version
+                evidence = "installed distribution metadata"
+            },
+            [ordered]@{
+                name = "Node.js"
+                version = $nodeVersion.Trim()
+                evidence = "node.exe --version output"
+            },
+            [ordered]@{
+                name = ".NET runtime"
+                version = $dotnetRuntimeVersion
+                evidence = "hostfxr.dll PE product version"
+            },
+            [ordered]@{
+                name = "Microsoft.Web.WebView2"
+                version = "1.0.4370.26"
+                evidence = "pinned NuGet package path"
+            },
+            [ordered]@{
+                name = "Microsoft.VCLibs.140.00.UWPDesktop"
+                version = $vclibsDependencyNode.GetAttribute("MinVersion")
+                evidence = "MSIX framework dependency minimum version"
+            }
+        )
+        build_environment_distributions = $pythonDistributions
+        build_environment_disclaimer = "Installed distribution versions and license metadata are build-environment evidence, not proof that every listed distribution is present in the MSIX. Consult the package-file inventory and exact source matches."
+    }
+    [System.IO.File]::WriteAllText(
+        $buildMetadataPath,
+        ($componentBuildMetadata | ConvertTo-Json -Depth 10),
+        [System.Text.Encoding]::UTF8
+    )
+    $sourceRoots = @(
+        "FFmpeg-runtime=$FfmpegBinDirectory",
+        "FFmpeg-license=$ffmpegLicense",
+        "FFmpeg-notices=$FfmpegSourceNoticesDirectory",
+        "VLC-runtime=$VlcRuntimeDirectory",
+        "VLC-notices=$VlcSourceNoticesDirectory",
+        "Python-runtime=$pythonBasePrefix",
+        "Python-packages=$(Join-Path $venvDirectory 'Lib\site-packages')",
+        "Node.js=$NodeExecutablePath",
+        "WebView-host=$helperDirectory",
+        "DotNet-runtime-package=$dotnetRuntimeLicenseSource",
+        "WebView2-package=$webView2LicenseSource",
+        "PyInstaller-output=$packageSource"
+    )
+    $inventoryArguments = @(
+        (Join-Path $PSScriptRoot "create_msix_component_inventory.py"),
+        "--msix", $msixPath,
+        "--inventory-csv", (Join-Path $outputDirectory "MSIX-PACKAGE-FILE-INVENTORY.csv"),
+        "--component-json", (Join-Path $outputDirectory "MSIX-COMPONENT-INVENTORY.json"),
+        "--build-metadata-json", $buildMetadataPath,
+        "--pe-versions-csv", $peVersionsPath
+    )
+    foreach ($sourceRoot in $sourceRoots) {
+        $inventoryArguments += @("--source-root", $sourceRoot)
+    }
+    & $buildPython @inventoryArguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "Creating the exact MSIX component inventory failed."
+    }
     $completed = $true
 } finally {
     if ($completed -and (Test-Path -LiteralPath $workDirectory)) {

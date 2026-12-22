@@ -195,6 +195,10 @@ jobs:
 
       - name: Build unsigned validation MSIX
         shell: pwsh
+        env:
+          FFMPEG_RUN_ID: ${{ inputs.ffmpeg_run_id }}
+          VLC_RUN_ID: ${{ inputs.vlc_run_id }}
+          KIELPLAY_SOURCE_COMMIT: ${{ github.sha }}
         run: |
           $ErrorActionPreference = "Stop"
           $ffmpegBin = Join-Path $env:RUNNER_TEMP "ffmpeg-runtime\bin"

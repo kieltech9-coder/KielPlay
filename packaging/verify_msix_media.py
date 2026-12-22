@@ -1,5 +1,6 @@
 import argparse
 import hashlib
+import json
 import sys
 from urllib.parse import unquote
 import zipfile
@@ -178,6 +179,30 @@ def main() -> None:
         )
 
     msix_hash = sha256_file(msix)
+    inventory_path = args.output.parent / "MSIX-PACKAGE-FILE-INVENTORY.csv"
+    component_path = args.output.parent / "MSIX-COMPONENT-INVENTORY.json"
+    if not inventory_path.is_file() or not component_path.is_file():
+        raise RuntimeError("The exact MSIX component inventory is missing.")
+    try:
+        component_data = json.loads(component_path.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"The MSIX component inventory is invalid: {error}") from error
+    if not isinstance(component_data, dict):
+        raise RuntimeError("The MSIX component inventory must contain a JSON object.")
+    msix_inventory = component_data.get("msix", {})
+    inventory_summary = component_data.get("inventory", {})
+    if not isinstance(msix_inventory, dict) or not isinstance(inventory_summary, dict):
+        raise RuntimeError("The MSIX component inventory has invalid metadata records.")
+    if (
+        msix_inventory.get("file") != msix.name
+        or msix_inventory.get("sha256") != msix_hash
+        or msix_inventory.get("package_file_count", 0) <= 0
+        or inventory_summary.get("csv_file") != inventory_path.name
+        or inventory_summary.get("csv_sha256") != sha256_file(inventory_path)
+    ):
+        raise RuntimeError(
+            "The exact MSIX component inventory does not identify this package."
+        )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     report = (
         "Validation-only MSIX media runtime verification\n"
@@ -194,6 +219,9 @@ def main() -> None:
         f"VLC notice-candidate files hash-verified: {vlc_notice_count}\n"
         "VLC runtime file set: exact match, except packaging-generated files "
         "explicitly removed by build_msix.ps1\n"
+        f"MSIX package file inventory: {inventory_path.name}\n"
+        f"MSIX component/version inventory: {component_path.name}\n"
+        f"MSIX package files inventoried: {msix_inventory['package_file_count']}\n"
     )
     args.output.write_text(report, encoding="utf-8")
     print(

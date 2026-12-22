@@ -1,5 +1,5 @@
 KielPlay legal and third-party notice audit
-Working paper - 2026-12-21
+Working paper - updated 2026-12-22
 
 STATUS
 
@@ -19,36 +19,40 @@ validation package on its basis.
 
 REVIEW SCOPE AND IDENTIFIERS
 
-The unpublished evidence chain recorded in SOURCE-OFFER-DRAFT.txt is:
+The latest unpublished validation evidence chain is:
 
-* KielPlay source commit: 0098a2cc8808553054db8cad40b99d9228ba9466
+* KielPlay source commit: 620d760a50181bccf7b0df2e9776292688083889
 * FFmpeg build workflow: 50206229654; recipe win64/gpl-shared
 * VLC build workflow: 50619907695; source revision
   c650ce1a4e352cc04192229a8878b8b6c312527d
-* Validation MSIX workflow: 50761764573
-* Source-candidate workflow: 50763503985
+* Validation MSIX workflow: 50936050063
+* Source-candidate workflow: 50937691053
 * Validation MSIX SHA-256:
-  e0c447552885d8523ddeec129d3d8e74ad45b703d4211590f1085df9177451fd
-* Inner source-candidate ZIP SHA-256:
-  b32170ce64d77af8313b84c206a092997046e8f87048f221a4e6b2a3e2eff23a
+  fd7a8b60829af6bafd50f4bd6c4b2a1025697d720bc3e4a25cb1176523d9aba3
+* Source-candidate ZIP SHA-256:
+  01ffc43a0814d582b1025dfdb37d8e2fe6b9a93e6ff50d5463b6959adacf358d
+* Source-candidate archive size: 2,579,409,035 bytes; split into two parts.
 
-The source-candidate Actions artifact is temporary, not a public source
-offer. Its reported outer artifact size is 2,579,428,645 bytes; the outer
-artifact digest is sha256:a12210f7bc3dcb7cb8e6d90e882d10cdacd2f252ea1f8b043320de9bc92cd854.
-That outer digest is not the inner ZIP digest above. The validation MSIX
-artifact was reported as 515,447,617 bytes including evidence; this is not
-the standalone MSIX size.
+Both artifacts are temporary GitHub Actions artifacts, not a public source
+offer. The source-candidate artifact is ID 17497377879, 2,579,419,995 bytes,
+and expires 2027-01-21. Its uploaded artifact ZIP SHA-256 is
+a4e5d8751e501bb8a3f7824c67ed13c69856688230e43a55639aa92ea5cb9a58. The
+validation MSIX artifact is ID 17496312188, 513,951,938 bytes including
+evidence, and expires 2027-01-05; its uploaded artifact ZIP SHA-256 is
+466f9f6e4727904e433aab0412c1bfda2dfd785af5aa2a51058f2aa5a705737c. These
+artifact ZIP digests are distinct from the source archive and standalone
+MSIX SHA-256 values above.
 
 METHOD AND EVIDENCE LIMITS
 
 This pass compared the pinned Python dependency manifests, packaging and
 license-copy scripts, repository license files, existing workflow evidence,
-and selected pinned upstream license/metadata sources. The CI verifier
-reported 9 FFmpeg files and 573 VLC files in the runtime and verified hashes
-for 419 FFmpeg and 272 VLC notice candidates. The FFmpeg collector reported
-417 candidates from 114 unique source archives and skipped 113 duplicate
-archives.
-
+and selected pinned upstream license/metadata sources. The latest CI
+verifier (run 50936050063) reported 9 FFmpeg runtime files and 573 VLC
+runtime files, and verified 419 FFmpeg and 272 VLC notice candidates. The
+source-candidate assembly (run 50937691053) scanned 114 unique FFmpeg source
+archives, skipped 113 duplicate archives, and collected 417 candidate notice
+files.
 Those are useful provenance, inventory, and integrity results. They do not
 show which linked libraries, VLC plugins, vendored code, or runtime modules
 are present or used, and therefore do not establish the final applicable
@@ -57,6 +61,15 @@ selected paths, hashes, runtime versions, and license-file contents. This
 does not establish complete binary-to-source/license closure or constitute
 an independent review. The CI counts above remain records from automated
 workflow verification.
+
+The current branch adds CI generation of a per-file MSIX SHA-256 inventory,
+PE file/product-version metadata, Python build-environment distribution
+metadata, and exact-byte matches against named build inputs. The inventory
+is tied to the MSIX hash and is checked again when assembling a source
+candidate. This implementation has not yet run against a newly built MSIX,
+so it is not evidence about the package identified above. Unmatched files
+will remain explicitly untraced; exact-byte matches do not resolve static
+archive members, transitive link dependencies, or applicable notice terms.
 
 VERIFIED FACTS AND OPEN FINDINGS
 
@@ -371,6 +384,25 @@ test CA, then decoded it through VLC to the Ended state using the packaged
 runtime. This does not cover external providers, YouTube, or a full interactive
 UI/browser playback session.
 
+Fresh full-suite rerun (2026-12-22): `python -m pytest -q tests` completed
+with 230 passed and 32 subtests passed in 670.48 seconds on code checkout
+620d760. The suite covers downloader validation, queueing, cancellation,
+open-license gates, YouTube-download blocking, and player/UI behavior through
+automated tests. It does not replace live provider tests or an interactive
+YouTube/WebView playback session; full media/downloader validation remains
+open.
+
+Media/downloader smoke tests (2026-12-22): live Internet Archive metadata for
+Big Buck Bunny resolved to the Public Domain Mark 1.0 and was marked
+downloadable. Its actual HTTPS media endpoint returned HTTP 200 and
+video/mp4 headers with a 40,397,043-byte content length. The media payload
+was not downloaded to avoid unnecessary data use. A live Internet Archive
+CC BY-NC-SA item was not marked downloadable. Separately, DownloadWorker
+streamed a 1,644-byte generated WAV over loopback HTTPS using a temporary
+test CA, saved it byte-for-byte, emitted progress, and left no partial file.
+These checks do not establish a full provider payload download or interactive
+YouTube/WebView playback; those paths remain open.
+
 The official Visual Studio 2026 Community bootstrapper (version
 18.13.12514.329) was downloaded and its Microsoft Authenticode signature
 verified to inspect the UWP C++ runtime component. The installer window did
@@ -472,9 +504,18 @@ Follow-up on 2026-12-22: the source-candidate workflow now splits future
 archives into parts no larger than 1,900,000,000 bytes and includes a
 SHA-256 manifest, reassembly instructions, and a verifier/reassembly script.
 Focused tests verified byte-exact reconstruction and rejection of a modified
-part. The 2.58 GB candidate recorded above has not yet been rebuilt or split
-by this updated workflow. These parts would still be temporary Actions
-artifacts until a reviewed public release is created.
+part. The latest candidate run, 50937691053, used KielPlay commit
+620d760a50181bccf7b0df2e9776292688083889 and the validation MSIX from run
+50936050063. It created source archive SHA-256
+01ffc43a0814d582b1025dfdb37d8e2fe6b9a93e6ff50d5463b6959adacf358d and
+split it into two parts; the uploaded candidate artifact includes the
+per-part checksum manifest and reassembly instructions. The candidate records
+the associated MSIX SHA-256
+fd7a8b60829af6bafd50f4bd6c4b2a1025697d720bc3e4a25cb1176523d9aba3. This
+proves candidate-generation and provenance checks ran successfully; it does
+not resolve the incomplete license review or make the temporary artifact a
+public offer. These parts remain temporary Actions artifacts until a reviewed
+public release is created.
 
 The manifest claims Name KielTech.KielPlay and Publisher
 CN=9E21755C-5A1F-4788-9973-539B412589BF. The build script checks the
@@ -482,6 +523,15 @@ manifest against that same checked-in value. Publisher confirmed on
 2026-12-21 that they checked the live Partner Center identity and that the
 CN matches. This is publisher-reported confirmation; no separate Partner
 Center evidence was provided for this working paper.
+
+Partner Center preparation check (2026-12-22): the checked-in manifest still
+contains the reported identity above. The public privacy-policy URL
+https://kieltech9-coder.github.io/KielPlay/privacy-policy/ returned HTTP 200
+and displays an effective date of 2026-12-20. The GitHub Releases API returned
+no public releases. No Partner Center account or submission was accessed, so
+the Store listing, age rating, privacy questionnaire, markets, pricing,
+package upload state, and certification status remain unverified. No
+submission or release was created.
 
 REQUIRED CLOSEOUT BEFORE RELEASE
 

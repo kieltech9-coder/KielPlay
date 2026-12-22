@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import io
+import json
 import subprocess
 import sys
 import tarfile
@@ -14,6 +15,7 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parents[1]
 PREPARE_SCRIPT = ROOT / "packaging" / "prepare_media_artifact.py"
 VERIFY_SCRIPT = ROOT / "packaging" / "verify_msix_media.py"
+INVENTORY_SCRIPT = ROOT / "packaging" / "create_msix_component_inventory.py"
 COLLECT_SCRIPT = ROOT / "packaging" / "collect_source_notice_candidates.py"
 
 
@@ -200,6 +202,31 @@ class MediaArtifactPackagingTests(unittest.TestCase):
                         f"licenses/VLC-Source-Candidates/{quote(relative, safe='/')}",
                         data,
                     )
+        build_metadata = self.root / "build-components.json"
+        build_metadata.write_text("{}", encoding="utf-8")
+        self._run(
+            sys.executable,
+            "-B",
+            str(INVENTORY_SCRIPT),
+            "--msix",
+            str(path),
+            "--inventory-csv",
+            str(self.root / "MSIX-PACKAGE-FILE-INVENTORY.csv"),
+            "--component-json",
+            str(self.root / "MSIX-COMPONENT-INVENTORY.json"),
+            "--build-metadata-json",
+            str(build_metadata),
+            "--source-root",
+            f"FFmpeg-runtime={self.ffmpeg_runtime / 'bin'}",
+            "--source-root",
+            f"FFmpeg-license={self.ffmpeg_runtime / 'LICENSE.txt'}",
+            "--source-root",
+            f"FFmpeg-notices={self.ffmpeg_notices_runtime}",
+            "--source-root",
+            f"VLC-runtime={self.vlc_runtime}",
+            "--source-root",
+            f"VLC-notices={self.vlc_notices_runtime}",
+        )
 
     def test_build_inputs_are_staged_and_hash_verified_in_msix(self) -> None:
         staged_bin = self.ffmpeg_runtime / "bin"
@@ -256,6 +283,84 @@ class MediaArtifactPackagingTests(unittest.TestCase):
         self.assertIn("FFmpeg notice-candidate files hash-verified: 4", report)
         self.assertIn("VLC runtime files hash-verified: 5", report)
         self.assertIn("VLC notice-candidate files hash-verified: 3", report)
+
+    def test_component_inventory_hashes_package_and_matches_exact_inputs(self) -> None:
+        msix = self.root / "inventory.msix"
+        ffmpeg_input = self.root / "ffmpeg-input"
+        ffmpeg_input.mkdir()
+        (ffmpeg_input / "ffmpeg.exe").write_bytes(b"exact ffmpeg")
+        vlc_input = self.root / "vlc-input"
+        vlc_input.mkdir()
+        (vlc_input / "COPYING.txt").write_bytes(b"VLC license")
+        metadata = self.root / "build-components.json"
+        metadata.write_text(
+            json.dumps(
+                {
+                    "versions": [
+                        {"name": "FFmpeg", "version": "test-version"}
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        with zipfile.ZipFile(msix, "w") as package:
+            package.writestr("ffmpeg.exe", b"exact ffmpeg")
+            package.writestr("licenses/VLC/COPYING.txt", b"VLC license")
+            package.writestr("generated.dat", b"generated content")
+
+        inventory_csv = self.root / "MSIX-PACKAGE-FILE-INVENTORY.csv"
+        component_json = self.root / "MSIX-COMPONENT-INVENTORY.json"
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(INVENTORY_SCRIPT),
+                "--msix",
+                str(msix),
+                "--inventory-csv",
+                str(inventory_csv),
+                "--component-json",
+                str(component_json),
+                "--build-metadata-json",
+                str(metadata),
+                "--source-root",
+                f"FFmpeg-runtime={ffmpeg_input}",
+                "--source-root",
+                f"VLC-runtime={vlc_input}",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        with inventory_csv.open(newline="", encoding="utf-8") as source:
+            rows = {row["package_path"]: row for row in csv.DictReader(source)}
+        self.assertEqual(
+            set(rows),
+            {"ffmpeg.exe", "licenses/VLC/COPYING.txt", "generated.dat"},
+        )
+        self.assertEqual(rows["ffmpeg.exe"]["component_family"], "FFmpeg")
+        self.assertIn(
+            "FFmpeg-runtime:ffmpeg.exe",
+            rows["ffmpeg.exe"]["exact_build_reference_matches"],
+        )
+        self.assertEqual(
+            rows["licenses/VLC/COPYING.txt"]["component_family"],
+            "VLC license and notice files",
+        )
+        self.assertEqual(
+            rows["generated.dat"]["exact_build_reference_matches"],
+            "",
+        )
+        result_data = json.loads(component_json.read_text(encoding="utf-8"))
+        self.assertEqual(
+            result_data["msix"]["sha256"],
+            hashlib.sha256(msix.read_bytes()).hexdigest(),
+        )
+        self.assertEqual(result_data["msix"]["package_file_count"], 3)
+        self.assertEqual(
+            result_data["inventory"]["files_without_exact_source_hash_match"],
+            1,
+        )
 
     def test_staging_rejects_build_manifest_mismatch(self) -> None:
         (self.ffmpeg_artifact / "bin" / "ffmpeg.exe").write_bytes(b"tampered")
