@@ -5,15 +5,13 @@ notice with a binary until the public URL is live, every corresponding-source
 component is present, and the source bundle has been checked against the exact
 binary being distributed.
 
-The run IDs and hashes below identify an earlier validation chain. The local
-third-party notice now describes the pinned FFmpeg GPL/version-3 build
-accurately, and the MSIX build recipe now adds the CPython license and a
-staged-DLL inventory, copies .NET runtime license files selected from the
-published hostfxr.dll version, consolidates VLC's GPLv2/LGPLv2.1 texts, and
-no longer requires an explicit validation-only switch at the publisher's
-request. That change does not resolve the unreviewed notice candidates. The
-listed CI MSIX and source-candidate artifacts do not include these updates
-and must not be used for distribution.
+The local third-party notice describes the pinned FFmpeg GPL/version-3 build,
+and the MSIX recipe adds the CPython license and a staged-DLL inventory, copies
+.NET runtime license files selected from the published hostfxr.dll version,
+consolidates VLC's GPLv2/LGPLv2.1 texts, and no longer requires an explicit
+validation-only switch at the publisher's request. These changes do not
+resolve the unreviewed notice candidates or establish complete corresponding
+source.
 
 A later local validation-only MSIX was built on 2026-12-22 at
 `%TEMP%\KielPlay-Short-Path-MSIX\KielPlay-1.0.0.0-x64.msix` from the local
@@ -24,9 +22,13 @@ c2ba223c0bb6052711f2a59dbfd4e1ee1392eed46dc5d1ea7e562b8fec49c1db
 (315,824,748 bytes). Package verification confirmed 9 FFmpeg runtime files,
 577 VLC runtime files, 280 FFmpeg notice candidates, and 271 VLC notice
 candidates; the longest package-relative path is 163 characters and no
-app-local VC/UCRT runtime DLLs remain. WACK has not been rerun against this
-build. It is not a release package. Rebuild and verify the final binary/source
-pair after license compatibility and source closure are complete.
+app-local VC/UCRT runtime DLLs remain. WACK was run against this local package
+on 2026-12-22 and recorded OVERALL_RESULT=PASS with PARTIAL_RUN=FALSE. The
+optional "Blocked executables" test failed on static dependency/API references;
+the earlier PathTooLongException findings did not recur. This result is not
+for a byte-identical CI MSIX or final release package. Rebuild and verify the
+final binary/source pair after license compatibility and source closure are
+complete.
 
 The corresponding source for the KielPlay application is provided at:
 [PUBLIC, VERSIONED SOURCE URL - TO BE CREATED IN THE KIELPLAY GITHUB REPOSITORY]
@@ -43,30 +45,12 @@ Publisher: Onyekwere Ezekiel, operating as KielTech
 Publisher country: Nigeria
 Privacy/source-offer contact: kieltechsupport@gmail.com
 
-The current unpublished validation chain uses KielPlay source commit
-0098a2cc8808553054db8cad40b99d9228ba9466, FFmpeg source workflow run
-50206229654 (win64/gpl-shared), VLC source workflow run 50619907695,
-validation MSIX workflow run 50761764573, and corresponding-source candidate
-workflow run 50763503985.
-
-Validation MSIX SHA-256:
-e0c447552885d8523ddeec129d3d8e74ad45b703d4211590f1085df9177451fd
-
-Unpublished candidate archive: KielPlay-source-candidate-1.0.0.0.zip
-Candidate archive SHA-256:
-b32170ce64d77af8313b84c206a092997046e8f87048f221a4e6b2a3e2eff23a
-
-The exact-package verifier confirmed 9 FFmpeg files and 573 VLC files, and
-hash-verified 419 FFmpeg and 272 VLC notice-candidate files. The FFmpeg
-collector extracted 417 notice candidates from 114 unique source archives and
-skipped 113 duplicate archives. These are inventory and integrity checks;
-they do not establish which individual dependency notices apply.
-
-The selected hosting plan is a versioned public GitHub Release. The current
-Actions candidate artifact is about 2.58 GB; if the final source archive
-exceeds GitHub's per-file limit, publish it as checksum-verified parts with
-reassembly instructions. No release, tag, or public source URL has been
-created.
+Validation builds and split source candidates are generated as temporary
+GitHub Actions artifacts. They are not public offers, do not provide a durable
+source URL, and expire. The source candidate is split into checksum-verified
+parts with reassembly instructions because its archive exceeds the per-file
+limit. The selected hosting plan remains a versioned public GitHub Release;
+no release, tag, or public source URL has been created.
 
 The package manifest claims Name `KielTech.KielPlay` and Publisher
 `CN=9E21755C-5A1F-4788-9973-539B412589BF`. The build script checks against
@@ -75,9 +59,9 @@ identity on 2026-12-21 and confirming that it matches; this confirmation has
 not been independently evidenced in this working paper.
 
 These are validation artifacts only, not a public source offer or Store
-submission. The candidate archive hash is not the final public source archive
-hash unless the reviewed and published archive is byte-identical. Rebuild and
-update these identifiers and hashes for any later release candidate.
+submission. The temporary candidate archive is not the final public source
+archive. Rebuild and verify the complete source offer against the exact final
+MSIX before publication.
 
 The complete applicable third-party notice set and binary-to-source
 dependency closure have not yet been independently reviewed. Before

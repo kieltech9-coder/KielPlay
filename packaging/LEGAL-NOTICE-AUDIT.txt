@@ -556,13 +556,23 @@ c2ba223c0bb6052711f2a59dbfd4e1ee1392eed46dc5d1ea7e562b8fec49c1db
 characters; the manifest declares VCLibs 14.0.33728.0 and the package
 contains no app-local VC/UCRT runtime DLLs. This package was built from the
 local working tree and has not been matched to a complete public source
-archive. WACK has not been rerun: the installed appcert.exe requires an
-elevated process, which was unavailable in this session. The 2026-12-21 WACK
-report therefore remains the only WACK result and does not validate this
-newer package.
+archive. On 2026-12-22, this local package was run through the elevated WACK
+command-line interface. Report:
+artifacts/wack/KielPlay-WACK-2026-12-22-elevated-cli-r1.xml.
+The report records OVERALL_RESULT=PASS, PARTIAL_RUN=FALSE, and WACK version
+10.0.18362.1 on Windows 11 Pro 10.0.22631.0. The earlier PathTooLongException
+findings do not recur. One optional test, "Blocked executables", still fails
+with 126 messages identifying launch-process API references and blocked-name
+matches in bundled libraries. These static findings do not establish that the
+app invokes those APIs or launches those executables; the dependencies and
+their actual usage still require review. The report validates the local
+short-path package, not a byte-identical CI MSIX or a final release binary.
 A later full `python -m pytest -q tests` run passed: 230 tests and 32
-subtests. This supersedes the earlier timing-sensitive failure recorded
-above; the WACK and licensing limitations remain unchanged.
+subtests. The focused media-artifact packaging tests also passed after the
+root VLC license selector correction: 7 tests. The successful CI MSIX and
+corresponding-source candidate workflows create temporary validation
+artifacts only. The source candidate was split into two checksum-verified
+parts; its Actions artifact expires and is not a durable public source offer.
 Self-review conclusion: Technical work remains incomplete. The validation
 package is not approved for distribution.
 Build-gate decision: Publisher requested removal of the -ValidationOnly
