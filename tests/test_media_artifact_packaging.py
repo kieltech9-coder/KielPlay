@@ -332,6 +332,11 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             text=True,
         )
         self.assertEqual(result.returncode, 0, msg=result.stderr)
+        self.assertIn(
+            "files: 3; exact source/build-reference matches: 2; unmatched: 1",
+            result.stdout,
+        )
+        self.assertIn("Component versions: FFmpeg=test-version", result.stdout)
         with inventory_csv.open(newline="", encoding="utf-8") as source:
             rows = {row["package_path"]: row for row in csv.DictReader(source)}
         self.assertEqual(

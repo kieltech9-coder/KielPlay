@@ -225,6 +225,25 @@ def create_inventory(
         json.dumps(result, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
+    versions = build_metadata.get("versions", [])
+    version_summary = ", ".join(
+        f"{item.get('name')}={item.get('version')}"
+        for item in versions
+        if isinstance(item, dict)
+    )
+    print(
+        f"MSIX SHA-256: {result['msix']['sha256']}; "
+        f"files: {file_count}; exact source/build-reference matches: "
+        f"{matched_count}; unmatched: {file_count - matched_count}"
+    )
+    if version_summary:
+        print(f"Component versions: {version_summary}")
+    distributions = build_metadata.get("build_environment_distributions", [])
+    if isinstance(distributions, list):
+        print(
+            "Python build-environment distributions recorded: "
+            f"{len(distributions)} (not proof all are packaged)"
+        )
 
 
 def main() -> None:

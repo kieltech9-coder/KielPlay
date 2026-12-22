@@ -62,14 +62,19 @@ does not establish complete binary-to-source/license closure or constitute
 an independent review. The CI counts above remain records from automated
 workflow verification.
 
-The current branch adds CI generation of a per-file MSIX SHA-256 inventory,
-PE file/product-version metadata, Python build-environment distribution
-metadata, and exact-byte matches against named build inputs. The inventory
-is tied to the MSIX hash and is checked again when assembling a source
-candidate. This implementation has not yet run against a newly built MSIX,
-so it is not evidence about the package identified above. Unmatched files
-will remain explicitly untraced; exact-byte matches do not resolve static
-archive members, transitive link dependencies, or applicable notice terms.
+The inventory implementation was exercised by validation run 50952412542
+against source commit f633e43d40a8814e03c283e09938eca4df321969; the run
+completed successfully and uploaded MSIX artifact 17503710535, which expires
+2027-01-05. It generates a per-file SHA-256 inventory, PE file/product-version
+metadata, Python build-environment distribution metadata, and exact-byte
+matches against named source or intermediate build-output references. The
+inventory is tied to the MSIX hash and is checked again when assembling a
+source candidate. The detailed CSV and JSON rows from that run have not yet
+been reviewed in this working paper, and the Actions artifact is temporary.
+Unmatched files remain explicitly untraced; exact-byte matches do not resolve
+static archive members, transitive link dependencies, or applicable notice
+terms. A separate small inventory artifact is being added so the reports can
+be inspected without downloading the full MSIX artifact.
 
 VERIFIED FACTS AND OPEN FINDINGS
 

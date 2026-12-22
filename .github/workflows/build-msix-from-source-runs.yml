@@ -255,6 +255,17 @@ jobs:
             (Join-Path $env:GITHUB_WORKSPACE `
               "artifacts\msix-validation\VALIDATION-ONLY.txt")
 
+      - name: Upload inventory evidence separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: kielplay-msix-inventory-${{ github.run_id }}
+          path: |
+            artifacts/msix-validation/MSIX-PACKAGE-FILE-INVENTORY.csv
+            artifacts/msix-validation/MSIX-COMPONENT-INVENTORY.json
+            artifacts/msix-validation/MSIX-RUNTIME-VERIFICATION.txt
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload validation MSIX and evidence
         uses: actions/upload-artifact@v4
         with:
