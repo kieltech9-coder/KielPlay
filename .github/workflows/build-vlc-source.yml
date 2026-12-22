@@ -14,6 +14,10 @@ jobs:
       - name: Check out KielPlay
         uses: actions/checkout@v4
 
+      - name: Test compiler link-map wrapper
+        shell: bash
+        run: bash packaging/source-build/tests/test-link-map-wrapper.sh
+
       - name: Build VLC and retain corresponding materials
         shell: bash
         run: bash packaging/source-build/vlc/build-vlc-source.sh
@@ -28,3 +32,16 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
           include-hidden-files: true
+
+      - name: Upload compact VLC linker-map evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vlc-link-map-evidence-${{ github.run_id }}
+          path: |
+            artifacts/vlc-build-output/VLC-LINK-MAP-INDEX.csv
+            artifacts/vlc-build-output/VLC-BUILD-PROVENANCE.txt
+            artifacts/vlc-build-output/VLC-CONTRIB-INPUT-SHA256SUMS
+            artifacts/vlc-build-output/vlc-link-maps/**
+          if-no-files-found: warn
+          retention-days: 30

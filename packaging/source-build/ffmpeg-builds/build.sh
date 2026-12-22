@@ -18,6 +18,7 @@ fi
 
 rm -rf ffbuild
 mkdir ffbuild
+cp "$PWD/../../link-map-wrapper.sh" ffbuild/link-map-wrapper.sh
 
 FFMPEG_REPO="${FFMPEG_REPO:-https://github.com/FFmpeg/FFmpeg.git}"
 FFMPEG_REPO="${FFMPEG_REPO_OVERRIDE:-$FFMPEG_REPO}"
@@ -31,6 +32,21 @@ cat <<EOF >"$BUILD_SCRIPT"
     set -xeo pipefail
     cd /ffbuild
     rm -rf ffmpeg prefix
+
+    if [[ "\$FFBUILD_LINK_MAPS" == "1" ]]; then
+        mkdir -p /tmp/kielplay-link-map /ffbuild/link-maps
+        cp /ffbuild/link-map-wrapper.sh /tmp/kielplay-link-map/wrapper
+        chmod +x /tmp/kielplay-link-map/wrapper
+        export KIELPLAY_REAL_GCC="\$(command -v x86_64-w64-mingw32-gcc)"
+        export KIELPLAY_REAL_GXX="\$(command -v x86_64-w64-mingw32-g++)"
+        export KIELPLAY_LINK_MAP_DIR=/ffbuild/link-maps
+        export KIELPLAY_LINK_MAP_KIND=ffmpeg
+        ln -s /tmp/kielplay-link-map/wrapper /tmp/kielplay-link-map/x86_64-w64-mingw32-gcc
+        ln -s /tmp/kielplay-link-map/wrapper /tmp/kielplay-link-map/x86_64-w64-mingw32-g++
+        export PATH="/tmp/kielplay-link-map:\$PATH"
+        CC=x86_64-w64-mingw32-gcc
+        CXX=x86_64-w64-mingw32-g++
+    fi
 
     git clone --filter=blob:none --branch='$GIT_BRANCH' '$FFMPEG_REPO' ffmpeg
     cd ffmpeg
@@ -53,7 +69,7 @@ EOF
 
 [[ -t 1 ]] && TTY_ARG="-t" || TTY_ARG=""
 
-docker run --rm -i $TTY_ARG "${UIDARGS[@]}" -v "$PWD/ffbuild":/ffbuild -v "$BUILD_SCRIPT":/build.sh "$IMAGE" bash /build.sh
+docker run --rm -i $TTY_ARG "${UIDARGS[@]}" --env FFBUILD_LINK_MAPS -v "$PWD/ffbuild":/ffbuild -v "$BUILD_SCRIPT":/build.sh "$IMAGE" bash /build.sh
 
 if [[ -n "$FFBUILD_OUTPUT_DIR" ]]; then
     mkdir -p "$FFBUILD_OUTPUT_DIR"
@@ -76,6 +92,46 @@ if [[ -n "$FFBUILD_OUTPUT_DIR" ]]; then
     cp ffbuild/ffmpeg-source.tar.gz "$FFBUILD_OUTPUT_DIR/build-materials/"
     cp -a ffbuild/ffmpeg-config "$FFBUILD_OUTPUT_DIR/build-materials/"
     package_variant ffbuild/prefix "$FFBUILD_OUTPUT_DIR"
+    if [[ "${FFBUILD_LINK_MAPS:-0}" == "1" ]]; then
+        map_dir="$FFBUILD_OUTPUT_DIR/build-materials/ffmpeg-link-maps"
+        mkdir -p "$map_dir"
+        cp -a ffbuild/link-maps/. "$map_dir/"
+        index="$FFBUILD_OUTPUT_DIR/build-materials/FFMPEG-LINK-MAP-INDEX.csv"
+        printf '"map_file","map_sha256","linked_output","linked_output_sha256","binary_path","binary_sha256"\n' > "$index"
+        for map_file in "$map_dir"/*.map; do
+            [[ -f "$map_file" ]] || continue
+            binary_name="$(basename "$map_file" .map)"
+            binary="$FFBUILD_OUTPUT_DIR/bin/$binary_name"
+            output_metadata="${map_file}.link-output.tsv"
+            if [[ ! -s "$output_metadata" ]]; then
+                printf 'Missing link-output hash for FFmpeg map %s\n' "$map_file" >&2
+                exit 1
+            fi
+            IFS=$'\t' read -r linked_output_name linked_output_sha256 < "$output_metadata"
+            if [[ ! -f "$binary" ]]; then
+                printf 'No packaged FFmpeg binary matches link map %s\n' "$map_file" >&2
+                exit 1
+            fi
+            printf '"%s","%s","%s","%s","%s","%s"\n' \
+                "$(basename "$map_file")" \
+                "$(sha256sum "$map_file" | cut -d' ' -f1)" \
+                "$linked_output_name" \
+                "$linked_output_sha256" \
+                "bin/$binary_name" \
+                "$(sha256sum "$binary" | cut -d' ' -f1)" >> "$index"
+        done
+        map_count="$(find "$map_dir" -maxdepth 1 -type f -name '*.map' | wc -l)"
+        if [[ "$map_count" -eq 0 ]]; then
+            printf 'No FFmpeg linker maps were captured.\n' >&2
+            exit 1
+        fi
+        for required_binary in ffmpeg.exe ffprobe.exe; do
+            if ! grep -Fq "\"bin/$required_binary\"" "$index"; then
+                printf 'No linker map is indexed for %s.\n' "$required_binary" >&2
+                exit 1
+            fi
+        done
+    fi
     [[ -n "$LICENSE_FILE" ]] && cp "ffbuild/ffmpeg/$LICENSE_FILE" "$FFBUILD_OUTPUT_DIR/LICENSE.txt"
     rm -rf ffbuild
     exit 0

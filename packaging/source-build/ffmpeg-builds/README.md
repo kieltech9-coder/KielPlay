@@ -62,6 +62,14 @@ Available variants:
 * `lgpl-shared` Same again, but with the lgpl set of dependencies.
 * `nonfree-shared` Same again, but with the nonfree set of dependencies.
 
+KielPlay's source workflow uses the local `win64-gpl2-shared` variant. It
+enables GPL code without `--enable-version3` and packages `COPYING.GPLv2`.
+This is a candidate GPLv2-compatible configuration; the configure/build
+output and linked dependency closure must still be reviewed before release.
+The source workflow records per-output GNU ld maps and a hash index associating
+each map with its packaged binary. These records are evidence for review, not
+by themselves a complete license determination.
+
 All of those can be optionally combined with any combination of addins:
 * `4.4`/`5.0`/`5.1`/`6.0`/`6.1`/`7.0`/`7.1` to build from the respective release branch instead of master.
 * `debug` to not strip debug symbols from the binaries. This increases the output size by about 250MB.

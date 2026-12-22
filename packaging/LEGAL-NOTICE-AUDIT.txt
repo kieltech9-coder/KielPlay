@@ -147,6 +147,24 @@ selected for KielPlay, replace the root GPLv2 license text with the
 appropriate GPLv3 license text and update source-level licensing statements
 before rebuilding.
 
+Publisher decision and authority report (2026-12-22): the publisher selected
+the route of retaining KielPlay's existing GPL-2.0-or-later project grant and
+rebuilding/reducing third-party components to seek a compatible package. The
+publisher also self-reports authority to license all KielPlay project code
+under GPL-3.0-or-later if that route proves necessary. Neither the scope of
+that authority nor the underlying copyright records have been independently
+verified. No GPLv3 project-license election has been made.
+
+The local FFmpeg source recipe now contains a `win64-gpl2-shared` candidate
+that enables GPL code without `--enable-version3` and selects
+`COPYING.GPLv2`. This is not yet a completed build or a compatibility finding.
+The source workflows have also been changed to capture per-output linker maps
+and link-output/package hashes for FFmpeg and VLC. Those changes have not yet
+run in CI; the prior MSIX and source evidence above still describes the older
+builds. Review the build configuration, map artifacts, exact package hashes,
+and applicable source notices before deciding whether this route closes
+compatibility.
+
 3. VLC
 
 The recorded VLC source revision is
@@ -656,6 +674,11 @@ Rights-holder authority to choose GPLv3: Publisher reports yes on
 Project license selection: Publisher instructed to retain GPL-2.0-or-later;
 no root LICENSE upgrade is made. This does not resolve third-party
 compatibility or authorize a claim that the complete MSIX is GPLv3.
+Follow-up on 2026-12-22: Publisher selected rebuilding/reducing components
+for the existing GPL-2.0-or-later route and self-reported authority to use
+GPL-3.0-or-later for KielPlay if needed. This authority is not independently
+verified. The GPLv2-targeted FFmpeg recipe and linker-map instrumentation are
+unbuilt; no compatibility conclusion or release approval follows from them.
 Release authorization: Not granted
 
 PRIMARY REFERENCES

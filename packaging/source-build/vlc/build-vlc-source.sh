@@ -49,6 +49,7 @@ docker run --rm \
     --user 0:0 \
     --volume "$source_dir:/work/vlc" \
     --volume "$output_dir:/out" \
+    --volume "$repo_root/packaging/source-build/link-map-wrapper.sh:/tmp/kielplay-link-map-wrapper.sh:ro" \
     --env JOBS=2 \
     --env V=1 \
     --workdir /work/vlc \
@@ -68,6 +69,17 @@ docker run --rm \
         x86_64-w64-mingw32-gcc -dumpmachine \
             > /out/VLC-COMPILER-TARGET.txt
         dpkg-query -W | sort > /out/VLC-TOOLCHAIN-PACKAGES.tsv
+
+        mkdir -p /tmp/kielplay-link-map /out/vlc-link-maps
+        cp /tmp/kielplay-link-map-wrapper.sh /tmp/kielplay-link-map/wrapper
+        chmod +x /tmp/kielplay-link-map/wrapper
+        export KIELPLAY_REAL_GCC="$(command -v x86_64-w64-mingw32-gcc)"
+        export KIELPLAY_REAL_GXX="$(command -v x86_64-w64-mingw32-g++)"
+        export KIELPLAY_LINK_MAP_DIR=/out/vlc-link-maps
+        export KIELPLAY_LINK_MAP_KIND=vlc
+        ln -s /tmp/kielplay-link-map/wrapper /tmp/kielplay-link-map/x86_64-w64-mingw32-gcc
+        ln -s /tmp/kielplay-link-map/wrapper /tmp/kielplay-link-map/x86_64-w64-mingw32-g++
+        export PATH="/tmp/kielplay-link-map:$PATH"
 
         RELEASE=yes ./extras/package/win32/build.sh \
             -l -a x86_64 -o /work/vlc/win64/_win32
@@ -138,7 +150,52 @@ if [[ "$plugin_count" -eq 0 ]]; then
     printf 'No VLC plugin DLLs were found in the built runtime.\n' >&2
     exit 1
 fi
+while IFS= read -r -d '' plugin; do
+    map_file="$output_dir/vlc-link-maps/$(basename "$plugin").map"
+    if [[ ! -s "$map_file" ]]; then
+        printf 'No linker map was captured for VLC plugin %s\n' "$plugin" >&2
+        exit 1
+    fi
+done < <(find "$output_dir/vlc-runtime/plugins" -type f -iname '*.dll' -print0)
+for binary in libvlc.dll libvlccore.dll; do
+    if [[ ! -s "$output_dir/vlc-link-maps/$binary.map" ]]; then
+        printf 'No linker map was captured for VLC binary %s\n' "$binary" >&2
+        exit 1
+    fi
+done
 printf 'Built VLC plugin DLL count: %s\n' "$plugin_count" \
+    >> "$output_dir/VLC-BUILD-PROVENANCE.txt"
+
+map_index="$output_dir/VLC-LINK-MAP-INDEX.csv"
+printf '"map_file","map_sha256","linked_output","linked_output_sha256","binary_path","binary_sha256"\n' > "$map_index"
+for map_file in "$output_dir"/vlc-link-maps/*.map; do
+    [[ -f "$map_file" ]] || continue
+    binary_name="$(basename "$map_file" .map)"
+    output_metadata="${map_file}.link-output.tsv"
+    if [[ ! -s "$output_metadata" ]]; then
+        printf 'Missing link-output hash for VLC map %s\n' "$map_file" >&2
+        exit 1
+    fi
+    IFS=$'\t' read -r linked_output_name linked_output_sha256 < "$output_metadata"
+    binary="$(find "$output_dir/vlc-runtime" -type f -name "$binary_name" -print -quit)"
+    if [[ -z "$binary" ]]; then
+        printf 'No packaged VLC binary matches link map %s\n' "$map_file" >&2
+        exit 1
+    fi
+    printf '"%s","%s","%s","%s","%s","%s"\n' \
+        "$(basename "$map_file")" \
+        "$(sha256sum "$map_file" | cut -d' ' -f1)" \
+        "$linked_output_name" \
+        "$linked_output_sha256" \
+        "${binary#"$output_dir"/}" \
+        "$(sha256sum "$binary" | cut -d' ' -f1)" >> "$map_index"
+done
+map_count="$(find "$output_dir/vlc-link-maps" -maxdepth 1 -type f -name '*.map' | wc -l)"
+if [[ "$map_count" -lt "$plugin_count" ]]; then
+    printf 'Expected at least %s VLC plugin link maps, found %s.\n' "$plugin_count" "$map_count" >&2
+    exit 1
+fi
+printf 'VLC per-binary linker maps captured: %s\n' "$map_count" \
     >> "$output_dir/VLC-BUILD-PROVENANCE.txt"
 
 (

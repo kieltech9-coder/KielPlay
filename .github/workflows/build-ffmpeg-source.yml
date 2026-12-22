@@ -14,6 +14,10 @@ jobs:
       - name: Check out KielPlay
         uses: actions/checkout@v4
 
+      - name: Test compiler link-map wrapper
+        shell: bash
+        run: bash packaging/source-build/tests/test-link-map-wrapper.sh
+
       - name: Build FFmpeg and retain corresponding materials
         shell: bash
         run: |
@@ -28,8 +32,9 @@ jobs:
           export FFBUILD_OUTPUT_DIR="$output"
           export FFMPEG_REPO=https://github.com/FFmpeg/FFmpeg.git
           export GIT_BRANCH=master
-          ./makeimage.sh win64 gpl-shared
-          ./build.sh win64 gpl-shared
+          export FFBUILD_LINK_MAPS=1
+          ./makeimage.sh win64 gpl2-shared
+          ./build.sh win64 gpl2-shared
           test -s "$output/bin/ffmpeg.exe"
           test -s "$output/bin/ffprobe.exe"
           test -s "$output/build-materials/ffmpeg-source.tar.gz"
@@ -54,3 +59,16 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
           include-hidden-files: true
+
+      - name: Upload compact FFmpeg linker-map evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-link-map-evidence-${{ github.run_id }}
+          path: |
+            artifacts/ffmpeg-output/LICENSE.txt
+            artifacts/ffmpeg-output/build-materials/FFMPEG-LINK-MAP-INDEX.csv
+            artifacts/ffmpeg-output/build-materials/ffmpeg-config/**
+            artifacts/ffmpeg-output/build-materials/ffmpeg-link-maps/**
+          if-no-files-found: warn
+          retention-days: 30
