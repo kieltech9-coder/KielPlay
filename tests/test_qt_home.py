@@ -2756,16 +2756,7 @@ class PlayerLoadingPresentationTests(unittest.TestCase):
         self.assertIn("isn't available", window.player_status.text())
         self.assertFalse(window.player_video_preview_timer.isActive())
 
-    def test_vlc_configures_music_audio_before_starting_playback(self):
-        class FakeEqualizer:
-            def set_preamp(self, _value):
-                return 0
-
-            def set_amp_at_index(self, _value, _index):
-                return 0
-
-        fake_vlc = ModuleType("vlc")
-        fake_vlc.AudioEqualizer = FakeEqualizer
+    def test_native_player_configures_music_audio_before_starting_playback(self):
         with patch.object(HomeWindow, "start_feed", lambda _window: None):
             window = HomeWindow()
         self.addCleanup(window.close)
@@ -2784,13 +2775,9 @@ class PlayerLoadingPresentationTests(unittest.TestCase):
         player.audio_set_mute.side_effect = (
             lambda muted: events.append(("mute", muted))
         )
-        player.set_equalizer.side_effect = (
-            lambda equalizer: events.append(("equalizer", equalizer)) or 0
-        )
         player.play.side_effect = lambda: events.append(("play",)) or 0
 
         with (
-            patch.dict(sys.modules, {"vlc": fake_vlc}),
             patch.object(window, "save_last_music_playback"),
             patch.object(window, "add_history"),
         ):
@@ -2799,10 +2786,6 @@ class PlayerLoadingPresentationTests(unittest.TestCase):
         event_names = [event[0] for event in events]
         self.assertLess(event_names.index("volume"), event_names.index("play"))
         self.assertLess(event_names.index("mute"), event_names.index("play"))
-        self.assertLess(
-            event_names.index("equalizer"),
-            event_names.index("play"),
-        )
         self.assertEqual(events[0], ("volume", 42))
         self.assertEqual(events[1], ("mute", False))
 
@@ -3216,25 +3199,18 @@ class PlayerLoadingPresentationTests(unittest.TestCase):
             self.assertTrue(window.play_next_queue_item())
         play.assert_called_once_with(1)
 
-    def test_vlc_end_advances_to_the_next_queue_item_once(self):
+    def test_native_end_advances_to_the_next_queue_item_once(self):
         with patch.object(HomeWindow, "start_feed", lambda _window: None):
             window = HomeWindow()
         self.addCleanup(window.close)
 
-        class FakeVlcState:
-            Error = 0
-            Ended = 1
-
         player = Mock()
-        player.get_state.return_value = FakeVlcState.Ended
+        player.get_state.return_value = "ended"
         player.get_time.return_value = 0
         player.get_length.return_value = 0
         window.vlc_player = player
         window.playback_end_handled = False
-        fake_vlc = ModuleType("vlc")
-        fake_vlc.State = FakeVlcState
-
-        with patch.dict(sys.modules, {"vlc": fake_vlc}), patch.object(
+        with patch.object(
             window, "play_next_queue_item", return_value=True
         ) as advance:
             window.update_playback_progress()
@@ -3242,26 +3218,19 @@ class PlayerLoadingPresentationTests(unittest.TestCase):
         advance.assert_called_once_with()
         self.assertTrue(window.playback_end_handled)
 
-    def test_vlc_end_does_not_show_playback_finished_status(self):
+    def test_native_end_does_not_show_playback_finished_status(self):
         with patch.object(HomeWindow, "start_feed", lambda _window: None):
             window = HomeWindow()
         self.addCleanup(window.close)
 
-        class FakeVlcState:
-            Error = 0
-            Ended = 1
-
         player = Mock()
-        player.get_state.return_value = FakeVlcState.Ended
+        player.get_state.return_value = "ended"
         player.get_time.return_value = 0
         player.get_length.return_value = 0
         window.vlc_player = player
         window.playback_end_handled = False
         window.player_status.setText("Playback finished.")
-        fake_vlc = ModuleType("vlc")
-        fake_vlc.State = FakeVlcState
-
-        with patch.dict(sys.modules, {"vlc": fake_vlc}), patch.object(
+        with patch.object(
             window,
             "play_next_queue_item",
             return_value=False,
@@ -3270,7 +3239,7 @@ class PlayerLoadingPresentationTests(unittest.TestCase):
 
         self.assertEqual(window.player_status.text(), "")
 
-    def test_replay_reinitializes_ended_vlc_media(self):
+    def test_replay_reinitializes_ended_native_media(self):
         with patch.object(HomeWindow, "start_feed", lambda _window: None):
             window = HomeWindow()
         self.addCleanup(window.close)
@@ -5999,8 +5968,7 @@ class MusicLibraryPageTests(unittest.TestCase):
                 {"music_library_locations": [str(root)]},
             )
 
-            def read_audio(path, easy):
-                self.assertTrue(easy)
+            def read_audio(path):
                 return Mock(
                     tags={
                         "title": [Path(path).stem.title()],
@@ -6054,7 +6022,7 @@ class MusicLibraryPageTests(unittest.TestCase):
             )
             first_reads = []
 
-            def read_audio(path, easy):
+            def read_audio(path):
                 first_reads.append(Path(path).name)
                 return Mock(
                     tags={"title": [Path(path).stem.title()]},
@@ -6081,7 +6049,7 @@ class MusicLibraryPageTests(unittest.TestCase):
             )
             second_reads = []
 
-            def read_new_audio(path, easy):
+            def read_new_audio(path):
                 second_reads.append(Path(path).name)
                 return Mock(
                     tags={"title": [Path(path).stem.title()]},
