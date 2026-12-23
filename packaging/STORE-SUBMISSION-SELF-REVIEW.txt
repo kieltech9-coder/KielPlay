@@ -14,9 +14,10 @@ The candidate is not a locally signed installer.
 
 Verified technical evidence
 - FFmpeg source workflow: 51408205234
-- Store submission MSIX workflow: 51445578879
+- Store submission MSIX workflow: 51459864634
+- Source commit: caa550074970c91be42fb203a1565469856e6187
 - Validation MSIX SHA-256:
-  f28fb0974ded8679fc3f73383c338e6e26639bc8d85c3224258b2cf597abe471
+  2c588c8fb77692b15a105dca8248845c5068df01c22f78f3c6e28ec08a6a9ebb
 - FFmpeg runtime files verified: 9
 - FFmpeg license verified: 1
 - FFmpeg notice candidates verified: 419
@@ -32,7 +33,7 @@ Verified technical evidence
 Publisher self-review findings
 - The application is intended for proprietary distribution with All Rights
   Reserved.
-- The package identity matches KielTech.KielPlay and the verified Partner
+- The package identity matches KielTech.KielPlay and the checked-in Partner
   Center publisher identity.
 - The privacy policy URL is:
   https://kieltech9-coder.github.io/KielPlay/privacy-policy/

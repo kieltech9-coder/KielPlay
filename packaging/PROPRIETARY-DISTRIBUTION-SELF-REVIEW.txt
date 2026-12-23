@@ -26,9 +26,9 @@ Technical findings
   --enable-version3, CONFIG_GPL=0, CONFIG_NONFREE=0, CONFIG_LGPLV3=1, and
   LGPL version 3 or later. The build validator ran the Windows executables
   through Wine and passed.
-- Final validation MSIX workflow 51445578879 succeeded against FFmpeg run
+- Final Store submission workflow 51459864634 succeeded against FFmpeg run
   51408205234. Package SHA-256:
-  f28fb0974ded8679fc3f73383c338e6e26639bc8d85c3224258b2cf597abe471.
+  2c588c8fb77692b15a105dca8248845c5068df01c22f78f3c6e28ec08a6a9ebb.
   It contains 1234 files, 1222 with exact source/build-reference hashes.
 - The MSIX verifier rejects VLC runtime paths and verified 9 FFmpeg runtime
   files, the FFmpeg license, and 419 FFmpeg notice candidates against the
@@ -50,8 +50,8 @@ Validation completed
   `VideoGridScrollTests.test_wheel_scroll_animates_and_accumulates_input`,
   where the scrollbar value did not reach the animation target. This is
   outside the playback changes and has not been shown to be a baseline issue.
-- The exact final validation MSIX and package inventory are available as
-  GitHub Actions artifacts, but the package is unsigned and validation-only.
+- The exact final Store submission candidate and package inventory are available
+  as GitHub Actions artifacts, but the package is unsigned.
 - A full local test suite passed with the known wheel-scroll timing test
   excluded: 228 tests and 34 subtests passed. The excluded test failed by one
   scrollbar unit (71 vs 72), an unrelated UI timing issue.

@@ -173,7 +173,7 @@ def main() -> None:
         )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     report = (
-        "Validation-only MSIX media runtime verification\n"
+        "Store submission candidate MSIX media runtime verification\n"
         f"MSIX: {msix.name}\n"
         f"MSIX SHA-256: {msix_hash}\n"
         f"FFmpeg source workflow run: {args.ffmpeg_run_id}\n"

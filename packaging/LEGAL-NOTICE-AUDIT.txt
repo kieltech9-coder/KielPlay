@@ -23,9 +23,9 @@ Current evidence
 - FFmpeg source workflow 51408205234 completed a real shared LGPL-only build.
   It reports --enable-shared, --disable-static, --enable-version3,
   CONFIG_GPL=0, CONFIG_NONFREE=0, CONFIG_LGPLV3=1, and LGPL version 3 or later.
-- Validation MSIX workflow 51445578879 completed against that exact FFmpeg
+- Store submission workflow 51459864634 completed against that exact FFmpeg
   run. The unsigned package SHA-256 is
-  f28fb0974ded8679fc3f73383c338e6e26639bc8d85c3224258b2cf597abe471.
+  2c588c8fb77692b15a105dca8248845c5068df01c22f78f3c6e28ec08a6a9ebb.
 - The exact package contains 1234 files; 1222 have exact source/build
   reference hashes. The verifier confirmed 9 FFmpeg runtime files, the FFmpeg
   license, 419 FFmpeg notice candidates, and absence of VLC runtime paths.
@@ -36,7 +36,8 @@ Current evidence
   notice set is intentionally overinclusive and not a final applicable set.
 
 Current evidence limits
-- The validation MSIX is unsigned and not a Store submission.
+- The Store submission candidate is unsigned and is not a locally signed
+  installer.
 - The 12 unmatched package-file inventory entries require provenance review.
 - Exact corresponding source and final applicable notice selection remain
   incomplete for all bundled components.
