@@ -9,6 +9,7 @@ from pathlib import Path
 QT_MODULE_IMPORTS = {
     "qtcore.pyd": "qt6core.dll",
     "qtgui.pyd": "qt6gui.dll",
+    "qtnetwork.pyd": "qt6network.dll",
     "qtwidgets.pyd": "qt6widgets.dll",
     "qtmultimedia.pyd": "qt6multimedia.dll",
     "qtmultimediawidgets.pyd": "qt6multimediawidgets.dll",
