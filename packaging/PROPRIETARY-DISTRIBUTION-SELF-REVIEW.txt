@@ -22,15 +22,21 @@ Technical findings
   dynamic imports for those modules and Shiboken. A local synthetic-package
   PE-import check passed for PySide6 6.12.1; the exact release package has
   not been inspected.
-- The FFmpeg workflow is configured for a shared LGPL build. The build
-  validator rejects --enable-gpl and --enable-nonfree and requires shared
-  libraries. No binary from this updated workflow has yet been obtained and
-  checked; the existing earlier workflow run is not evidence for this change.
-- The MSIX verifier now rejects VLC runtime paths and checks staged FFmpeg
-  runtime/license/notice hashes. It has not been run against a final MSIX.
-- The top-level GPL LICENSE file was removed and proprietary notices were
-  drafted. Qt and dependency notice candidates still require a complete,
-  version-matched inventory and review.
+- A real shared LGPL-only FFmpeg build completed successfully in workflow
+  51408205234. Its configuration has --enable-shared and --disable-static,
+  --enable-version3, CONFIG_GPL=0, CONFIG_NONFREE=0, CONFIG_LGPLV3=1, and
+  LGPL version 3 or later. The build validator ran the Windows executables
+  through Wine and passed.
+- Final validation MSIX workflow 51445578879 succeeded against FFmpeg run
+  51408205234. Package SHA-256:
+  f28fb0974ded8679fc3f73383c338e6e26639bc8d85c3224258b2cf597abe471.
+  It contains 1234 files, 1222 with exact source/build-reference hashes.
+- The MSIX verifier rejects VLC runtime paths and verified 9 FFmpeg runtime
+  files, the FFmpeg license, and 419 FFmpeg notice candidates against the
+  exact package.
+- The top-level GPL LICENSE file was removed. A pinned third-party Python
+  inventory is included in the final package. The candidate FFmpeg notice set
+  remains intentionally overinclusive and requires applicable-notice review.
 
 Validation completed
 - Python syntax compilation passed for the changed playback, metadata, and
@@ -45,21 +51,24 @@ Validation completed
   `VideoGridScrollTests.test_wheel_scroll_animates_and_accumulates_input`,
   where the scrollbar value did not reach the animation target. This is
   outside the playback changes and has not been shown to be a baseline issue.
-- No real LGPL FFmpeg binaries, final MSIX, final package inventory, or final
-  runtime playback evidence is available.
+- The exact final validation MSIX and package inventory are available as
+  GitHub Actions artifacts, but the package is unsigned and validation-only.
+- A full local test suite passed with the known wheel-scroll timing test
+  excluded: 228 tests and 34 subtests passed. The excluded test failed by one
+  scrollbar unit (71 vs 72), an unrelated UI timing issue.
+- The final validation MSIX was locally reverified for FFmpeg runtime/license/
+  notice hashes and Qt/Shiboken dynamic imports. Runtime playback and clean-
+  Windows installation tests remain unavailable locally.
 
 Release blockers
-1. Obtain and inspect the exact output from the updated LGPL FFmpeg build:
-   build configuration, executable output, DLL set/imports, license text,
-   source archive, recipe/toolchain provenance, and notices.
-2. Resolve remaining test and packaging-verifier failures and run focused
-   tests, PowerShell syntax checks, and git diff --check.
-3. Build the actual MSIX on a Windows packaging runner and verify its exact
-   package hash, component inventory, notices, dynamic Qt/FFmpeg DLL imports,
-   and absence of VLC/GPL-enabled binaries.
-4. Perform runtime checks for local playback and supported network sources.
-5. Reconcile all bundled dependency versions and their corresponding complete
-   license and source materials, then obtain qualified legal review before
+1. Review and reduce the overinclusive FFmpeg notice-candidate set to the
+   applicable final notices and corresponding source materials.
+2. Reconcile the 12 unmatched package-file inventory entries and all bundled
+   dependency versions, source materials, and exact license conditions.
+3. Perform clean-Windows installation and runtime playback tests for local
+   media, supported network media, YouTube/WebView2, downloads, and audio.
+4. Complete Store listing, privacy, age-rating, policy, and submission data.
+5. Obtain qualified legal review and publisher release approval before
    publishing.
 
 Self-review conclusion

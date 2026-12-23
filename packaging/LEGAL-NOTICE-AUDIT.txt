@@ -19,26 +19,38 @@ Publisher-stated decision
   versions, source materials, notices, and fulfillment of applicable license
   conditions.
 
+Current evidence
+- FFmpeg source workflow 51408205234 completed a real shared LGPL-only build.
+  It reports --enable-shared, --disable-static, --enable-version3,
+  CONFIG_GPL=0, CONFIG_NONFREE=0, CONFIG_LGPLV3=1, and LGPL version 3 or later.
+- Validation MSIX workflow 51445578879 completed against that exact FFmpeg
+  run. The unsigned package SHA-256 is
+  f28fb0974ded8679fc3f73383c338e6e26639bc8d85c3224258b2cf597abe471.
+- The exact package contains 1234 files; 1222 have exact source/build
+  reference hashes. The verifier confirmed 9 FFmpeg runtime files, the FFmpeg
+  license, 419 FFmpeg notice candidates, and absence of VLC runtime paths.
+- Final-package Qt/Shiboken PE-import verification passed for QtCore,
+  QtGui, QtWidgets, QtNetwork, QtMultimedia, QtMultimediaWidgets, Shiboken,
+  and the Qt FFmpeg plugin.
+- The package includes a pinned Python third-party inventory, but the FFmpeg
+  notice set is intentionally overinclusive and not a final applicable set.
+
 Current evidence limits
-- A local Qt dynamic-import check passed for PySide6 6.12.1 and its Qt
-  Multimedia FFmpeg plugin. This does not verify the exact packaged MSIX.
-- The new FFmpeg workflow requests an LGPL shared build. No output from that
-  updated workflow has yet been obtained or inspected.
-- The MSIX build and verification have not been completed for this worktree.
-- Third-party notices are drafts and do not yet constitute a complete
-  version-matched binary-to-source/license inventory.
+- The validation MSIX is unsigned and not a Store submission.
+- The 12 unmatched package-file inventory entries require provenance review.
+- Exact corresponding source and final applicable notice selection remain
+  incomplete for all bundled components.
+- Clean-Windows installation and runtime playback checks remain incomplete.
 - The project has not received independent legal review or release approval.
 
 Release blockers
-1. Verify the exact LGPL FFmpeg binaries, build configuration, DLLs, source
-   materials, and license/notice candidates from the updated build.
-2. Complete and verify the exact Qt, PySide6, Shiboken, Python, packaging
-   tool, WebView2, .NET, and other bundled component inventory.
-3. Build and inspect the final MSIX, including the package hash, DLL imports,
-   replaceable-library layout, notices, and absence of VLC/GPL-enabled
-   binaries.
-4. Run runtime playback checks on the final package.
-5. Obtain qualified legal review of the final distribution materials before
+1. Reduce the FFmpeg notice-candidate set to applicable final notices and
+   reconcile corresponding source materials.
+2. Reconcile the 12 unmatched package-file entries and complete all bundled
+   dependency source/license closure.
+3. Run clean-Windows installation and runtime playback checks.
+4. Complete Store listing, privacy, age-rating, policy, and submission data.
+5. Obtain qualified legal review and publisher release approval before
    publication.
 
 This is a technical working paper, not legal advice, independent approval,
