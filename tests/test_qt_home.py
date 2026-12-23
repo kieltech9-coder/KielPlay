@@ -1,5 +1,4 @@
 import base64
-import ctypes
 import os
 import subprocess
 import sys
@@ -65,8 +64,6 @@ from kielplay_qt import (
     SmoothScrollListWidget,
     SourceDownloadPrepareWorker,
     StartupOverlay,
-    VlcVideoFrameBridge,
-    VlcVideoFrameRenderer,
     VideoLibraryCardDelegate,
     VideoLibraryList,
     VideoMetadataWorker,
@@ -2243,134 +2240,6 @@ class PlayerLoadingPresentationTests(unittest.TestCase):
         window.current_video_item = {"title": "Video"}
         window.position_immersive_audio_artwork()
         self.assertTrue(artwork.isHidden())
-
-    def test_vlc_frame_bridge_delivers_latest_frame_without_backlog(self):
-        bridge = VlcVideoFrameBridge()
-        delivered = []
-        bridge.frame_ready.connect(delivered.append)
-        first = QImage(4, 4, QImage.Format.Format_RGB32)
-        latest = QImage(4, 4, QImage.Format.Format_RGB32)
-
-        bridge.publish(first)
-        bridge.publish(latest)
-        self.qt_app.processEvents()
-
-        self.assertEqual(delivered, [latest])
-
-    def test_vlc_decoded_frame_is_shared_with_player_bar_preview(self):
-        fake_vlc = SimpleNamespace(
-            CallbackDecorators=SimpleNamespace(
-                VideoLockCb=lambda callback: callback,
-                VideoUnlockCb=lambda callback: callback,
-                VideoDisplayCb=lambda callback: callback,
-            )
-        )
-        bridge = VlcVideoFrameBridge()
-        renderer = VlcVideoFrameRenderer(fake_vlc, bridge)
-        chroma = ctypes.create_string_buffer(4)
-        width = (ctypes.c_uint * 1)(2)
-        height = (ctypes.c_uint * 1)(2)
-        pitches = (ctypes.c_uint * 1)()
-        lines = (ctypes.c_uint * 1)()
-
-        self.assertEqual(
-            renderer._setup_format(
-                None,
-                chroma,
-                width,
-                height,
-                pitches,
-                lines,
-            ),
-            1,
-        )
-        self.assertEqual(chroma.raw, b"RV32")
-        self.assertEqual((width[0], height[0]), (2, 2))
-        planes = (ctypes.c_void_p * 1)()
-        picture = renderer._lock_frame(None, planes)
-        row = bytes([0x33, 0x22, 0x11, 0xFF] * 2) + bytes(24)
-        ctypes.memmove(planes[0], row * 2, len(row) * 2)
-
-        delivered = []
-        bridge.frame_ready.connect(delivered.append)
-        renderer._display_frame(None, picture)
-        self.qt_app.processEvents()
-        renderer.close()
-
-        self.assertEqual(len(delivered), 1)
-        self.assertEqual(
-            delivered[0].pixelColor(0, 0),
-            QColor("#112233"),
-        )
-        self.assertEqual(pitches[0], 32)
-        self.assertEqual(lines[0], 2)
-
-    def test_vlc_ready_uses_shared_frame_renderer_not_timed_snapshots(self):
-        with patch.object(HomeWindow, "start_feed", lambda _window: None):
-            window = HomeWindow()
-        self.addCleanup(window.close)
-        with tempfile.TemporaryDirectory() as folder:
-            media_path = Path(folder) / "sample.mp4"
-            media_path.touch()
-            window.current_video_item = {
-                "title": "Sample video",
-                "local_path": str(media_path),
-            }
-            window.playback_request_id = 4
-            player = Mock()
-            player.play.return_value = 0
-
-            fake_vlc = ModuleType("vlc")
-            fake_vlc.CallbackDecorators = SimpleNamespace(
-                VideoLockCb=lambda callback: callback,
-                VideoUnlockCb=lambda callback: callback,
-                VideoDisplayCb=lambda callback: callback,
-            )
-            with patch.dict("sys.modules", {"vlc": fake_vlc}), patch.object(
-                window,
-                "save_last_music_playback",
-            ), patch.object(window, "add_history"):
-                window.vlc_playback_ready(4, Mock(), player)
-
-            self.assertIsNotNone(window.vlc_frame_renderer)
-            self.assertFalse(window.player_video_preview_timer.isActive())
-            player.video_set_callbacks.assert_called_once()
-            player.video_set_format_callbacks.assert_called_once()
-
-    def test_vlc_video_frame_updates_surface_and_player_bar_from_same_image(self):
-        with patch.object(HomeWindow, "start_feed", lambda _window: None):
-            window = HomeWindow()
-        self.addCleanup(window.close)
-        bridge = VlcVideoFrameBridge()
-        window.vlc_frame_bridge = bridge
-        image = QImage(16, 9, QImage.Format.Format_RGB32)
-        image.fill(QColor("#dd6633"))
-
-        window.vlc_video_frame_ready(window.playback_request_id, image, bridge)
-
-        self.assertEqual(
-            window.player_surface.video_frame.pixelColor(0, 0),
-            QColor("#dd6633"),
-        )
-        self.assertFalse(window.player_cover.pixmap().isNull())
-
-    def test_vlc_video_frame_ignores_frames_from_previous_playback(self):
-        with patch.object(HomeWindow, "start_feed", lambda _window: None):
-            window = HomeWindow()
-        self.addCleanup(window.close)
-        bridge = VlcVideoFrameBridge()
-        window.vlc_frame_bridge = bridge
-        image = QImage(16, 9, QImage.Format.Format_RGB32)
-        image.fill(QColor("#dd6633"))
-
-        window.vlc_video_frame_ready(
-            window.playback_request_id - 1,
-            image,
-            bridge,
-        )
-
-        self.assertTrue(window.player_surface.video_frame.isNull())
-        self.assertTrue(window.player_cover.pixmap().isNull())
 
     def test_youtube_player_bar_uses_captured_video_frames(self):
         with patch.object(HomeWindow, "start_feed", lambda _window: None):

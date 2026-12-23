@@ -16,7 +16,7 @@ import sys
 import subprocess
 import threading
 import time
-from collections import OrderedDict, deque
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from functools import lru_cache
@@ -1898,207 +1898,6 @@ class DownloadedMediaWorker(QRunnable):
 
 class VideoMetadataSignals(QObject):
     loaded = Signal(int, str, object, object)
-
-
-class VlcVideoFrameBridge(QObject):
-    frame_ready = Signal(object)
-    _deliver_latest = Signal()
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._frame_lock = threading.Lock()
-        self._pending_frame = None
-        self._delivery_queued = False
-        self._deliver_latest.connect(
-            self._emit_latest_frame,
-            Qt.ConnectionType.QueuedConnection,
-        )
-
-    def publish(self, frame):
-        with self._frame_lock:
-            self._pending_frame = frame
-            if self._delivery_queued:
-                return
-            self._delivery_queued = True
-        self._deliver_latest.emit()
-
-    def _emit_latest_frame(self):
-        with self._frame_lock:
-            frame = self._pending_frame
-            self._pending_frame = None
-            self._delivery_queued = False
-        if frame is not None:
-            self.frame_ready.emit(frame)
-
-
-class VlcVideoFrameRenderer:
-    MAX_WIDTH = 1920
-    MAX_HEIGHT = 1080
-    BUFFER_ALIGNMENT = 32
-
-    def __init__(self, vlc_module, frame_bridge):
-        self._frame_bridge = frame_bridge
-        self._condition = threading.Condition()
-        self._buffers = []
-        self._free_buffers = deque()
-        self._width = 0
-        self._height = 0
-        self._pitch = 0
-        self._closed = False
-        self._lock_callback = vlc_module.CallbackDecorators.VideoLockCb(
-            self._lock_frame
-        )
-        self._unlock_callback = vlc_module.CallbackDecorators.VideoUnlockCb(
-            self._unlock_frame
-        )
-        self._display_callback = vlc_module.CallbackDecorators.VideoDisplayCb(
-            self._display_frame
-        )
-        self._format_callback_type = ctypes.CFUNCTYPE(
-            ctypes.c_uint,
-            ctypes.POINTER(ctypes.c_void_p),
-            ctypes.POINTER(ctypes.c_char),
-            ctypes.POINTER(ctypes.c_uint),
-            ctypes.POINTER(ctypes.c_uint),
-            ctypes.POINTER(ctypes.c_uint),
-            ctypes.POINTER(ctypes.c_uint),
-        )
-        self._cleanup_callback_type = ctypes.CFUNCTYPE(
-            None,
-            ctypes.POINTER(ctypes.c_void_p),
-        )
-        self._format_callback = self._format_callback_type(
-            self._setup_format
-        )
-        self._cleanup_callback = self._cleanup_callback_type(
-            self._cleanup_format
-        )
-
-    def configure(self, player):
-        player.video_set_callbacks(
-            self._lock_callback,
-            self._unlock_callback,
-            self._display_callback,
-            None,
-        )
-        player.video_set_format_callbacks(
-            self._format_callback,
-            self._cleanup_callback,
-        )
-
-    def close(self):
-        with self._condition:
-            self._closed = True
-            self._condition.notify_all()
-
-    def _setup_format(
-        self,
-        _opaque,
-        chroma,
-        width,
-        height,
-        pitches,
-        lines,
-    ):
-        try:
-            source_width = int(width[0])
-            source_height = int(height[0])
-            if source_width < 1 or source_height < 1:
-                return 0
-            scale = min(
-                1.0,
-                self.MAX_WIDTH / source_width,
-                self.MAX_HEIGHT / source_height,
-            )
-            frame_width = max(2, int(source_width * scale) & ~1)
-            frame_height = max(2, int(source_height * scale) & ~1)
-            pitch = (
-                (frame_width * 4 + self.BUFFER_ALIGNMENT - 1)
-                // self.BUFFER_ALIGNMENT
-                * self.BUFFER_ALIGNMENT
-            )
-            buffer_size = pitch * frame_height
-            buffers = []
-            for _ in range(3):
-                raw_buffer = ctypes.create_string_buffer(
-                    buffer_size + self.BUFFER_ALIGNMENT - 1
-                )
-                address = ctypes.addressof(raw_buffer)
-                address += (-address) % self.BUFFER_ALIGNMENT
-                pixels = (ctypes.c_ubyte * buffer_size).from_address(address)
-                buffers.append((raw_buffer, pixels))
-
-            ctypes.memmove(chroma, b"RV32", 4)
-            width[0] = frame_width
-            height[0] = frame_height
-            pitches[0] = pitch
-            lines[0] = frame_height
-            with self._condition:
-                self._width = frame_width
-                self._height = frame_height
-                self._pitch = pitch
-                self._buffers = buffers
-                self._free_buffers = deque(range(len(buffers)))
-                self._closed = False
-                self._condition.notify_all()
-            return 1
-        except Exception:
-            logging.exception("Couldn't configure VLC's shared video frames.")
-            return 0
-
-    def _cleanup_format(self, _opaque):
-        with self._condition:
-            self._closed = True
-            self._condition.notify_all()
-
-    def _lock_frame(self, _opaque, planes):
-        try:
-            with self._condition:
-                while not self._free_buffers and not self._closed:
-                    self._condition.wait()
-                if self._closed or not self._buffers:
-                    return 0
-                index = self._free_buffers.popleft()
-                planes[0] = ctypes.addressof(self._buffers[index][1])
-                return index + 1
-        except Exception:
-            logging.exception("Couldn't lock a VLC video frame.")
-            return 0
-
-    def _unlock_frame(self, _opaque, _picture, _planes):
-        return
-
-    def _display_frame(self, _opaque, picture):
-        index = -1
-        try:
-            index = int(picture) - 1
-            with self._condition:
-                if (
-                    self._closed
-                    or index < 0
-                    or index >= len(self._buffers)
-                ):
-                    return
-                pixels = self._buffers[index][1]
-                width = self._width
-                height = self._height
-                pitch = self._pitch
-
-            image = QImage(
-                pixels,
-                width,
-                height,
-                pitch,
-                QImage.Format.Format_RGB32,
-            ).copy()
-            self._frame_bridge.publish(image)
-        except Exception:
-            logging.exception("Couldn't publish a decoded VLC video frame.")
-        finally:
-            with self._condition:
-                if not self._closed and 0 <= index < len(self._buffers):
-                    self._free_buffers.append(index)
-                    self._condition.notify()
 
 
 class VideoMetadataWorker(QRunnable):
@@ -4021,8 +3820,6 @@ class HomeWindow(QMainWindow):
         self.music_artwork_signals = {}
         self.vlc_instance = None
         self.vlc_player = None
-        self.vlc_frame_renderer = None
-        self.vlc_frame_bridge = None
         self.playback_workers = {}
         self.youtube_process = None
         self.youtube_output_buffer = bytearray()
@@ -13410,16 +13207,6 @@ class HomeWindow(QMainWindow):
         ):
             self.send_youtube_command("capture")
 
-    def vlc_video_frame_ready(self, request_id, image, bridge):
-        if (
-            request_id != self.playback_request_id
-            or bridge is not self.vlc_frame_bridge
-            or image.isNull()
-        ):
-            return
-        self.player_surface.set_video_frame(image)
-        self.set_player_video_preview_image(image)
-
     def set_player_video_preview_image(self, image):
         if image.isNull():
             return
@@ -13557,8 +13344,6 @@ class HomeWindow(QMainWindow):
             self.release_vlc_resources(player, instance)
             return
         self.set_player_loading_overlay(False)
-        renderer = None
-        bridge = None
         artwork_error = self.player_artwork_error
         status_message = (
             artwork_error[1]
@@ -13585,12 +13370,7 @@ class HomeWindow(QMainWindow):
             if player.play() == -1:
                 raise RuntimeError("The native media player couldn't start this media stream.")
         except Exception as error:
-            self.release_vlc_resources(player, instance, renderer)
-            if self.vlc_frame_renderer is renderer:
-                self.vlc_frame_renderer = None
-                self.vlc_frame_bridge = None
-            if bridge is not None:
-                bridge.deleteLater()
+            self.release_vlc_resources(player, instance)
             self.show_playback_error(f"Couldn't play this media: {error}")
             return
         self.vlc_instance = instance
@@ -13636,7 +13416,7 @@ class HomeWindow(QMainWindow):
             self.show_playback_error(f"Couldn't play this media: {message}")
 
     @staticmethod
-    def release_vlc_resources(player, instance, renderer=None):
+    def release_vlc_resources(player, instance):
         if player is not None:
             try:
                 player.stop()
@@ -13645,8 +13425,6 @@ class HomeWindow(QMainWindow):
                     "Couldn't stop the native media player.",
                     exc_info=True,
                 )
-        if renderer is not None:
-            renderer.close()
         if player is not None:
             try:
                 player.release()
@@ -13682,15 +13460,9 @@ class HomeWindow(QMainWindow):
 
         player = self.vlc_player
         instance = self.vlc_instance
-        renderer = self.vlc_frame_renderer
-        bridge = self.vlc_frame_bridge
         self.vlc_player = None
         self.vlc_instance = None
-        self.vlc_frame_renderer = None
-        self.vlc_frame_bridge = None
-        self.release_vlc_resources(player, instance, renderer)
-        if bridge is not None:
-            bridge.deleteLater()
+        self.release_vlc_resources(player, instance)
 
     def return_to_home(self):
         if self.immersive_player_active:
