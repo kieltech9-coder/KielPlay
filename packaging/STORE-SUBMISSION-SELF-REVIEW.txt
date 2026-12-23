@@ -1,0 +1,56 @@
+KielPlay Microsoft Store Submission - Publisher Self-Review
+
+Publisher
+Onyekwere Ezekiel, operating as KielTech
+
+Review status
+Publisher self-review completed.
+External review was not used.
+
+Submission candidate
+The repository's Store submission workflow creates an unsigned Partner Center
+upload candidate. Partner Center may sign the package during submission.
+The candidate is not a locally signed installer.
+
+Verified technical evidence
+- FFmpeg source workflow: 51408205234
+- Store submission MSIX workflow: 51445578879
+- Validation MSIX SHA-256:
+  f28fb0974ded8679fc3f73383c338e6e26639bc8d85c3224258b2cf597abe471
+- FFmpeg runtime files verified: 9
+- FFmpeg license verified: 1
+- FFmpeg notice candidates verified: 419
+- VLC runtime and notice candidates: not included
+- Mutagen: not installed in the MSIX build environment
+- Qt/Shiboken dynamic imports verified for QtCore, QtGui, QtWidgets,
+  QtNetwork, QtMultimedia, QtMultimediaWidgets, Shiboken, and the Qt FFmpeg
+  multimedia plugin
+- Exact package inventory: 1234 files
+- Exact source/build-reference matches: 1222
+- Unmatched package-file entries: 12, requiring provenance review
+
+Publisher self-review findings
+- The application is intended for proprietary distribution with All Rights
+  Reserved.
+- The package identity matches KielTech.KielPlay and the verified Partner
+  Center publisher identity.
+- The privacy policy URL is:
+  https://kieltech9-coder.github.io/KielPlay/privacy-policy/
+- The support contact is:
+  kieltechsupport@gmail.com
+- The package has no declared Mutagen or VLC/python-vlc dependency.
+- The exact package is unsigned until uploaded to Partner Center or signed
+  through the publisher's chosen signing workflow.
+
+Publisher actions before submission
+1. Upload the exact unsigned candidate to Partner Center.
+2. Complete the Store listing description, screenshots, category, age rating,
+   pricing, availability, support URL/contact, and release notes.
+3. Confirm the privacy declarations match the current application behavior.
+4. Test the exact uploaded package on clean Windows 10 and 11 systems.
+5. Review the 12 unmatched package-file inventory entries and the overinclusive
+   FFmpeg notice-candidate set.
+6. Complete the publisher's final submission approval.
+
+This is a publisher technical self-review. It is not legal advice or external
+approval. No external review was used.

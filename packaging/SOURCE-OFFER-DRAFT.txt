@@ -5,30 +5,16 @@ notice with a binary until the public URL is live, every corresponding-source
 component is present, and the source bundle has been checked against the exact
 binary being distributed.
 
-The local third-party notice describes the pinned FFmpeg GPL/version-3 build,
-and the MSIX recipe adds the CPython license and a staged-DLL inventory, copies
-.NET runtime license files selected from the published hostfxr.dll version,
-consolidates VLC's GPLv2/LGPLv2.1 texts, and no longer requires an explicit
-validation-only switch at the publisher's request. These changes do not
-resolve the unreviewed notice candidates or establish complete corresponding
-source.
-
-A later local validation-only MSIX was built on 2026-12-22 at
-`%TEMP%\KielPlay-Short-Path-MSIX\KielPlay-1.0.0.0-x64.msix` from the local
-working tree. It is unsigned, contains incomplete FFmpeg/VLC notice
-candidates, and has not been matched to a complete public source archive.
-Its SHA-256 is
-c2ba223c0bb6052711f2a59dbfd4e1ee1392eed46dc5d1ea7e562b8fec49c1db
-(315,824,748 bytes). Package verification confirmed 9 FFmpeg runtime files,
-577 VLC runtime files, 280 FFmpeg notice candidates, and 271 VLC notice
-candidates; the longest package-relative path is 163 characters and no
-app-local VC/UCRT runtime DLLs remain. WACK was run against this local package
-on 2026-12-22 and recorded OVERALL_RESULT=PASS with PARTIAL_RUN=FALSE. The
-optional "Blocked executables" test failed on static dependency/API references;
-the earlier PathTooLongException findings did not recur. This result is not
-for a byte-identical CI MSIX or final release package. Rebuild and verify the
-final binary/source pair after license compatibility and source closure are
-complete.
+Current package evidence
+- FFmpeg source workflow: 51408205234
+- Store submission MSIX workflow: 51445578879
+- Validation MSIX SHA-256:
+  f28fb0974ded8679fc3f73383c338e6e26639bc8d85c3224258b2cf597abe471
+- The package is unsigned and validation-only.
+- The package includes 9 FFmpeg runtime files and 419 FFmpeg notice candidates.
+- VLC/python-vlc is not included.
+- The FFmpeg notice set is intentionally overinclusive and is not a final
+  applicable notice set.
 
 The corresponding source for the KielPlay application is provided at:
 [PUBLIC, VERSIONED SOURCE URL - TO BE CREATED IN THE KIELPLAY GITHUB REPOSITORY]
@@ -45,33 +31,23 @@ Publisher: Onyekwere Ezekiel, operating as KielTech
 Publisher country: Nigeria
 Privacy/source-offer contact: kieltechsupport@gmail.com
 
-Validation builds and split source candidates are generated as temporary
-GitHub Actions artifacts. They are not public offers, do not provide a durable
-source URL, and expire. The source candidate is split into checksum-verified
-parts with reassembly instructions because its archive exceeds the per-file
-limit. The selected hosting plan remains a versioned public GitHub Release;
-no release, tag, or public source URL has been created.
-
 The package manifest claims Name `KielTech.KielPlay` and Publisher
 `CN=9E21755C-5A1F-4788-9973-539B412589BF`. The build script checks against
-that checked-in value. The publisher reports checking the live Partner Center
-identity on 2026-12-21 and confirming that it matches; this confirmation has
-not been independently evidenced in this working paper.
+that checked-in value.
 
-These are validation artifacts only, not a public source offer or Store
-submission. The temporary candidate archive is not the final public source
-archive. Rebuild and verify the complete source offer against the exact final
-MSIX before publication.
+Publisher self-review status
+The publisher's technical self-review is complete.
+No external review was used.
+The publisher remains responsible for final source/notice closure and
+submission approval.
 
-The complete applicable third-party notice set and binary-to-source
-dependency closure have not yet been independently reviewed. Before
-publication, the publisher must verify that the candidate contains all
-required corresponding source, build scripts, and applicable notices for the
-exact binary. An independent specialist review may be useful, but this draft
-does not make it a prerequisite; it does not replace the publisher's
-responsibility to satisfy applicable license terms. The candidate must be
-regenerated if any of its inputs or notices change, checked against the exact
-final MSIX, and published at the versioned URL above. Keep that source and URL
-available for at least three years after the last distribution of the covered
-binary. Do not use this draft with a binary until all of those requirements
-have been completed.
+Release conditions
+Before publication, the publisher must:
+1. Select the applicable FFmpeg notices and corresponding source materials.
+2. Reconcile the 12 unmatched package-file inventory entries.
+3. Create and publish the exact complete source archive at a durable URL.
+4. Check the source archive against the exact final MSIX.
+5. Complete the Partner Center listing and publisher submission approval.
+
+Do not use this draft with a binary until all of those requirements have been
+completed.

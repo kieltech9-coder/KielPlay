@@ -432,10 +432,10 @@ record unresolved license-notice applicability and source-closure review. The
 included draft predates these source-build runs and is not an offer for this
 candidate.
 Although this candidate retains the source-build inputs and generated build
-records, those records have not yet been independently reviewed to establish
-complete applicable notices for every distributed component. Do not publish
-this archive or use it as a completed corresponding-source offer until that
-review and the exact-package release checks are complete.
+records, the publisher must complete the final applicable-notice and source
+closure review. Do not publish this archive or use it as a completed
+corresponding-source offer until that self-review and the exact-package
+release checks are complete.
 The retained build-output manifests also reference runtime files intentionally
 omitted from this source-only archive; those files were present and hashed in
 the original build artifacts during candidate assembly.

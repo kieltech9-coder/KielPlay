@@ -41,7 +41,7 @@ Current evidence limits
 - Exact corresponding source and final applicable notice selection remain
   incomplete for all bundled components.
 - Clean-Windows installation and runtime playback checks remain incomplete.
-- The project has not received independent legal review or release approval.
+- No external review was used. The publisher's self-review is complete.
 
 Release blockers
 1. Reduce the FFmpeg notice-candidate set to applicable final notices and
@@ -50,9 +50,9 @@ Release blockers
    dependency source/license closure.
 3. Run clean-Windows installation and runtime playback checks.
 4. Complete Store listing, privacy, age-rating, policy, and submission data.
-5. Obtain qualified legal review and publisher release approval before
-   publication.
+5. Complete the publisher's final submission approval and Partner Center
+   listing fields.
 
-This is a technical working paper, not legal advice, independent approval,
-confirmation of ownership or licensing authority, or release authorization.
-Do not publish while any release blocker remains open.
+This is a publisher technical self-review, not legal advice or external
+approval. No external review was used. Do not publish while any release
+blocker remains open.

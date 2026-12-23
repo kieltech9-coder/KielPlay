@@ -1,0 +1,80 @@
+KielPlay Microsoft Store Listing Draft
+
+App name
+KielPlay
+
+Publisher
+Onyekwere Ezekiel, operating as KielTech
+
+Support contact
+kieltechsupport@gmail.com
+
+Privacy policy URL
+https://kieltech9-coder.github.io/KielPlay/privacy-policy/
+
+Suggested category
+Entertainment / Music & Video
+
+Short description
+Play local media, manage music and video libraries, and use an embedded
+YouTube player from one Windows desktop app.
+
+Full description
+KielPlay brings local media playback, media libraries, playlists, and
+downloads into one Windows desktop application.
+
+Features:
+- Play supported local video and audio files with native Qt media playback.
+- Use an embedded Microsoft Edge WebView2 player for YouTube.
+- Browse and organize local video and music libraries.
+- Search and sort music metadata, albums, artists, and genres.
+- Create playlists and manage a play queue.
+- Use shuffle, repeat, seek, playback speed, fullscreen, and zoom controls.
+- Inspect and download supported direct media links and yt-dlp-compatible
+  sources. YouTube downloads are disabled; use the embedded player instead.
+- Store settings, playlists, library indexes, history, and downloaded media
+  on the user's Windows device.
+
+KielPlay does not require a KielPlay account. It does not include an advertising
+or analytics SDK. Optional music-artwork lookup is disabled by default.
+
+Age rating
+General audience. Complete the applicable Partner Center age-rating
+questionnaire for the final submission.
+
+Keywords
+media player, video player, music player, YouTube player, media library,
+playlist, video downloader, audio player, Windows media
+
+Release notes
+KielPlay 1.0.0.0:
+- Native Qt media playback for supported local and network media
+- Embedded YouTube playback through Microsoft Edge WebView2
+- Video and music libraries
+- Playlists, play queue, recent activity, and settings
+- Supported media download inspection and download queue
+- Proprietary KielPlay application with All Rights Reserved
+
+Partner Center declarations
+- Privacy policy URL: listed above
+- Support contact: listed above
+- Internet access: required for user-requested media URLs, YouTube playback,
+  optional iTunes artwork lookup, and supported provider requests
+- Local file access: only user-selected media folders and application data
+- Account: no KielPlay account
+- Analytics/advertising: none in the reviewed application
+- Third-party services: YouTube/Google, Apple iTunes Search when enabled,
+  and the media provider selected by the user
+
+Submission checklist
+[ ] Upload the exact unsigned candidate package
+[ ] Confirm package identity and publisher identity
+[ ] Complete Store description and release notes
+[ ] Add final screenshots and promotional images
+[ ] Select the final category
+[ ] Complete age-rating questionnaire
+[ ] Set pricing and availability
+[ ] Confirm support contact and privacy policy URL
+[ ] Complete privacy declarations
+[ ] Test the exact uploaded package on clean Windows 10 and 11 systems
+[ ] Complete publisher final submission approval

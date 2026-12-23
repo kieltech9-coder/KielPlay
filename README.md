@@ -149,28 +149,26 @@ without GPL or nonfree features.
 The yt-dlp `default` extra is intentionally not installed because it brings
 GPL-licensed Mutagen; KielPlay uses Tinytag for metadata instead.
 
-This is packaging groundwork, not a completed Store submission. The embedded
-player uses the installed Microsoft Edge WebView2 Evergreen Runtime; it is not
-bundled. Before submitting, test installation on clean Windows 10 and 11
-systems, verify the runtime and audio/download behavior, complete LGPL source
-and notice obligations for third-party components, and complete the Store
-privacy, listing, and policy declarations.
+The `Build Store submission candidate from source runs` workflow produces an
+unsigned Partner Center upload candidate with a publisher self-review marker.
+The workflow does not use external review. The embedded player uses the
+installed Microsoft Edge WebView2 Evergreen Runtime; it is not bundled.
+Before submitting, test installation on clean Windows 10 and 11 systems,
+verify runtime and audio/download behavior, and complete the Store listing,
+privacy, age-rating, and policy declarations.
 
-The manual `Build validation MSIX from source runs` workflow downloads the
-successful FFmpeg source-build artifact on GitHub-hosted runners, validates its
-build manifest, builds an unsigned validation MSIX on Windows, includes the
-FFmpeg collected notice candidates, and verifies the packaged FFmpeg runtime
-and notice-file hashes against those exact inputs. The FFmpeg notice candidates
-are intentionally overinclusive and are not an approved final notice set. The
-workflow uploads a validation-only
-artifact; it does not publish a Store package or complete license and notice
-closure for the third-party components.
+The manual `Build Store submission candidate from source runs` workflow
+downloads the successful FFmpeg source-build artifact on GitHub-hosted
+runners, validates its build manifest, builds an unsigned Partner Center upload
+candidate on Windows, includes the FFmpeg collected notice candidates, and
+verifies the packaged FFmpeg runtime and notice-file hashes against those exact
+inputs. The FFmpeg notice candidates are intentionally overinclusive and are
+not a final applicable notice set. The workflow uploads the candidate and
+inventory evidence; it does not publish a Store package or complete
+corresponding-source and notice closure.
 
-The manual `Build corresponding-source candidate` workflow can then assemble a
-versioned source-bundle candidate on a GitHub-hosted runner from those exact
-source-build artifacts and the validation MSIX evidence. It verifies the
-recorded run IDs, source build manifests, and MSIX hash, and retains the
-FFmpeg source inputs and build records. The result is a temporary workflow
-artifact only; the workflow does not create a public release or complete
-third-party source and notice obligations. Those obligations still require
-review before public distribution.
+The publisher self-review and listing draft are stored in
+`packaging\STORE-SUBMISSION-SELF-REVIEW.txt` and
+`packaging\STORE-LISTING-DRAFT.txt`. The source offer remains a separate
+publisher task until a durable public source URL and exact source archive
+have been created.

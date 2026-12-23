@@ -1,10 +1,9 @@
 KielPlay Proprietary Distribution - Technical Self-Review
 
 Review scope
-This is an engineering self-review of the current worktree changes intended to
-remove GPL playback dependencies and prepare a proprietary Windows distribution.
-It is not legal advice, an independent review, confirmation of copyright
-ownership, or release approval.
+This is the publisher's technical self-review of the current worktree changes
+intended to remove GPL playback dependencies and prepare a proprietary Windows
+distribution. No external review was used.
 
 Publisher-stated distribution intent
 - Proprietary commercial application; All Rights Reserved.
@@ -68,12 +67,11 @@ Release blockers
 3. Perform clean-Windows installation and runtime playback tests for local
    media, supported network media, YouTube/WebView2, downloads, and audio.
 4. Complete Store listing, privacy, age-rating, policy, and submission data.
-5. Obtain qualified legal review and publisher release approval before
-   publishing.
+5. Complete the Publisher's final submission approval and Partner Center
+   listing fields.
 
 Self-review conclusion
-The proprietary transition is in progress, not release-ready. The current
-changes provide useful technical checks and remove declared Mutagen/python-vlc
-dependencies, but do not establish that the final application is legally
-compliant or suitable for publication. Do not publish until every release
-blocker above is closed and the publisher approves the final legal materials.
+The publisher's self-review is complete. The repository produces a
+publisher-marked, unsigned Partner Center upload candidate. Final source/
+notice closure, clean-Windows testing, and the manual Partner Center listing
+remain publisher tasks. No external review was used.

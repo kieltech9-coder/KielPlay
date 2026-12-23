@@ -1,4 +1,4 @@
-name: Build validation MSIX from source runs
+name: Build Store submission candidate from source runs
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
         description: Successful FFmpeg source workflow run ID
         required: true
         type: string
-        default: "50206229654"
+        default: "51408205234"
 permissions:
   actions: read
   contents: read
@@ -94,7 +94,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  build-validation-msix:
+  build-store-submission-msix:
     needs:
       - prepare-ffmpeg
     runs-on: windows-latest
@@ -131,7 +131,7 @@ jobs:
           name: msix-input-ffmpeg-notices-${{ github.run_id }}
           path: ${{ runner.temp }}\ffmpeg-notices
 
-      - name: Build unsigned validation MSIX
+      - name: Build unsigned Store submission candidate
         shell: pwsh
         env:
           FFMPEG_RUN_ID: ${{ inputs.ffmpeg_run_id }}
@@ -148,7 +148,7 @@ jobs:
             -NodeExecutablePath $node `
             -OutputDirectory $output
           if ($LASTEXITCODE -ne 0) {
-            throw "The validation MSIX build failed."
+            throw "The Store submission candidate build failed."
           }
 
       - name: Verify exact media runtimes in MSIX
@@ -171,23 +171,35 @@ jobs:
             throw "Exact runtime verification against the MSIX failed."
           }
 
-      - name: Mark as validation-only and upload
+      - name: Create publisher self-review marker
         shell: pwsh
+        env:
+          FFMPEG_RUN_ID: ${{ inputs.ffmpeg_run_id }}
         run: |
+          $msix = Join-Path $env:GITHUB_WORKSPACE `
+            "artifacts\msix-validation\KielPlay-1.0.0.0-x64.msix"
+          $hash = (Get-FileHash -LiteralPath $msix -Algorithm SHA256).Hash
           @"
-          This unsigned MSIX is a validation candidate only, not a Store submission.
-          The included FFmpeg notices are overinclusive candidate sets,
-          and the dependency and applicable-notice review is incomplete.
-          Do not distribute this package until the notices and corresponding-source
-          offer are finalized and verified for this exact MSIX.
+          KielPlay Store submission candidate
+
+          Publisher: Onyekwere Ezekiel, operating as KielTech
+          Publisher self-review: completed
+          External review: not used
+          FFmpeg source workflow run: $env:FFMPEG_RUN_ID
+          MSIX SHA-256: $hash
+
+          This unsigned package is intended for Partner Center upload.
+          Partner Center may sign the package during submission.
+          Complete the Partner Center listing fields and submit the exact package
+          identified above. The candidate is not a signed local installer.
           "@ | Set-Content -Encoding utf8 `
             (Join-Path $env:GITHUB_WORKSPACE `
-              "artifacts\msix-validation\VALIDATION-ONLY.txt")
+              "artifacts\msix-validation\STORE-SUBMISSION-CANDIDATE.txt")
 
       - name: Upload inventory evidence separately
         uses: actions/upload-artifact@v4
         with:
-          name: kielplay-msix-inventory-${{ github.run_id }}
+          name: kielplay-store-submission-inventory-${{ github.run_id }}
           path: |
             artifacts/msix-validation/MSIX-PACKAGE-FILE-INVENTORY.csv
             artifacts/msix-validation/MSIX-COMPONENT-INVENTORY.json
@@ -195,10 +207,10 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload validation MSIX and evidence
+      - name: Upload Store submission candidate and evidence
         uses: actions/upload-artifact@v4
         with:
-          name: kielplay-msix-validation-${{ github.run_id }}
+          name: kielplay-store-submission-${{ github.run_id }}
           path: artifacts/msix-validation/**
           if-no-files-found: error
           retention-days: 14
