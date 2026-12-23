@@ -146,6 +146,9 @@ candidate set under `licenses\FFmpeg-Source-Candidates` for review. VLC is not
 bundled. For the proprietary release, use and verify an FFmpeg build configured
 without GPL or nonfree features.
 
+The yt-dlp `default` extra is intentionally not installed because it brings
+GPL-licensed Mutagen; KielPlay uses Tinytag for metadata instead.
+
 This is packaging groundwork, not a completed Store submission. The embedded
 player uses the installed Microsoft Edge WebView2 Evergreen Runtime; it is not
 bundled. Before submitting, test installation on clean Windows 10 and 11

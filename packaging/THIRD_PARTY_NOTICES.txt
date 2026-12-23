@@ -24,7 +24,8 @@ Other bundled components
   licenses\PythonRuntime\LICENSE.txt.
 * Pillow: MIT-CMU.
 * Requests: Apache License 2.0; urllib3: MIT.
-* yt-dlp: Unlicense.
+* yt-dlp: Unlicense. The default extra dependencies are intentionally not
+  installed because they include GPL-licensed Mutagen.
 * yt-dlp-ejs: Unlicense. The packaged EJS scripts also include Meriyah 6.1.4
   (ISC) and astring 1.9.0 (MIT). Their complete license and copyright notices
   are embedded in yt_dlp_ejs\yt\solver\lib.min.js.

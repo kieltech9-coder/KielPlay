@@ -1,6 +1,6 @@
 PySide6-Addons>=6.8,<7
 PySide6-Essentials>=6.8,<7
-yt-dlp[default]>=2025.1
+yt-dlp>=2025.1
 Pillow>=10.0
 requests>=2.32
 tinytag>=2.3,<3
