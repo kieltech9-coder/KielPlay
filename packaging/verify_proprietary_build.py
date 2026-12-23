@@ -183,6 +183,8 @@ def validate_qt_dynamic_linking(package_root: Path) -> dict[str, set[str]]:
 def validate_ffmpeg_build(
     ffmpeg_bin: Path,
     ffmpeg_license: Path,
+    *,
+    wine: bool = False,
 ) -> tuple[str, set[str]]:
     ffmpeg = ffmpeg_bin / "ffmpeg.exe"
     ffprobe = ffmpeg_bin / "ffprobe.exe"
@@ -194,8 +196,13 @@ def validate_ffmpeg_build(
         raise RuntimeError("The supplied FFmpeg license is not an LGPL license.")
     configuration = []
     for executable in (ffmpeg, ffprobe):
+        command = (
+            ["wine", str(executable), "-buildconf"]
+            if wine
+            else [str(executable), "-buildconf"]
+        )
         result = subprocess.run(
-            [str(executable), "-buildconf"],
+            command,
             check=False,
             capture_output=True,
             text=True,
@@ -242,11 +249,17 @@ def main() -> None:
     parser.add_argument("--ffmpeg-license", type=Path, required=True)
     parser.add_argument("--qt-package-root", type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--wine",
+        action="store_true",
+        help="Run Windows FFmpeg executables through Wine.",
+    )
     args = parser.parse_args()
 
     configuration, ffmpeg_dlls = validate_ffmpeg_build(
         args.ffmpeg_bin.resolve(strict=True),
         args.ffmpeg_license.resolve(strict=True),
+        wine=args.wine,
     )
     summary = [
         "Proprietary-distribution build checks",

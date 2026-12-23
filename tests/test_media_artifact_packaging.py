@@ -632,6 +632,44 @@ class ProprietaryBuildVerificationTests(unittest.TestCase):
                 ), self.assertRaisesRegex(RuntimeError, "prohibited"):
                     BUILD_CHECKS.validate_ffmpeg_build(root, license_file)
 
+    def test_ffmpeg_build_check_can_run_windows_executables_through_wine(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("ffmpeg.exe", "ffprobe.exe"):
+                (root / name).write_bytes(b"executable")
+            license_file = root / "LICENSE.txt"
+            license_file.write_text(
+                "GNU Lesser General Public License",
+                encoding="utf-8",
+            )
+            for name in ("avcodec-63.dll", "avformat-63.dll", "avutil-61.dll"):
+                (root / name).write_bytes(b"library")
+            result = subprocess.CompletedProcess(
+                args=[],
+                returncode=0,
+                stdout="--enable-shared --disable-static\n",
+                stderr="",
+            )
+            with patch.object(
+                BUILD_CHECKS.subprocess,
+                "run",
+                return_value=result,
+            ) as run:
+                BUILD_CHECKS.validate_ffmpeg_build(
+                    root,
+                    license_file,
+                    wine=True,
+                )
+
+            commands = [call.args[0] for call in run.call_args_list]
+            self.assertEqual(
+                commands,
+                [
+                    ["wine", str(root / "ffmpeg.exe"), "-buildconf"],
+                    ["wine", str(root / "ffprobe.exe"), "-buildconf"],
+                ],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

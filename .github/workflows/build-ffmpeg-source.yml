@@ -41,9 +41,15 @@ jobs:
           test -s "$output/build-materials/crosstool-ng-source.tar.gz"
           test -s "$output/build-materials/crosstool-ng-inputs.tar.gz"
           test -s "$output/LICENSE.txt"
-          python3 "$GITHUB_WORKSPACE/packaging/verify_proprietary_build.py" \
-            --ffmpeg-bin "$output/bin" \
-            --ffmpeg-license "$output/LICENSE.txt"
+          source util/vars.sh win64 lgpl-shared
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/packaging":/kielplay-packaging:ro \
+            -v "$output":/ffmpeg-output \
+            "$TARGET_IMAGE" \
+            python3 /kielplay-packaging/verify_proprietary_build.py \
+              --ffmpeg-bin /ffmpeg-output/bin \
+              --ffmpeg-license /ffmpeg-output/LICENSE.txt \
+              --wine
           (
             cd "$output"
             find . -type f ! -name SHA256SUMS -print0 |
