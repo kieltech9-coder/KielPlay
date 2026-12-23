@@ -50,3 +50,5 @@ Other bundled components
 
 This notice is a summary. The full license texts and copyright notices
 provided with individual components take precedence over this summary.
+The exact pinned Python package inventory and license-file hashes for the
+final MSIX are recorded in licenses\THIRD-PARTY-INVENTORY.json.

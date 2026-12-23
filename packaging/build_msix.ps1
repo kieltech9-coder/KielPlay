@@ -273,6 +273,13 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "Collecting Python dependency licenses failed."
     }
+    & $buildPython `
+        (Join-Path $PSScriptRoot "create_third_party_inventory.py") `
+        --requirements (Join-Path $projectRoot "requirements-msix.txt") `
+        --output (Join-Path $packageDirectory "licenses\THIRD-PARTY-INVENTORY.json")
+    if ($LASTEXITCODE -ne 0) {
+        throw "Creating the third-party inventory failed."
+    }
     $pythonRuntimeLicenseDirectory = Join-Path `
         $packageDirectory "licenses\PythonRuntime"
     New-Item -ItemType Directory -Path $pythonRuntimeLicenseDirectory -Force | Out-Null
@@ -356,6 +363,7 @@ try {
         "licenses\DotNetRuntime\LICENSE.TXT",
         "licenses\DotNetRuntime\THIRD-PARTY-NOTICES.TXT",
         "licenses\NATIVE-DLL-INVENTORY.txt",
+        "licenses\THIRD-PARTY-INVENTORY.json",
         "licenses\Node\Node-v24.13.1-LICENSE.txt"
     )) {
         if (-not (Test-Path -LiteralPath (Join-Path $verificationDirectory $requiredPackageFile))) {
