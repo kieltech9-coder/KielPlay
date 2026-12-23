@@ -155,15 +155,22 @@ under GPL-3.0-or-later if that route proves necessary. Neither the scope of
 that authority nor the underlying copyright records have been independently
 verified. No GPLv3 project-license election has been made.
 
-The local FFmpeg source recipe now contains a `win64-gpl2-shared` candidate
-that enables GPL code without `--enable-version3` and selects
-`COPYING.GPLv2`. This is not yet a completed build or a compatibility finding.
-The source workflows have also been changed to capture per-output linker maps
-and link-output/package hashes for FFmpeg and VLC. Those changes have not yet
-run in CI; the prior MSIX and source evidence above still describes the older
-builds. Review the build configuration, map artifacts, exact package hashes,
-and applicable source notices before deciding whether this route closes
-compatibility.
+The local FFmpeg source recipe contains a `win64-gpl2-shared` candidate that
+enables GPL code without `--enable-version3` and selects `COPYING.GPLv2`.
+Initial CI run 51155246658 failed during FFmpeg configure because the recipe
+still enabled GMP, which that pinned FFmpeg configure identifies as
+version-3-only. No FFmpeg runtime or linker maps were produced. The candidate
+now explicitly disables GMP; this adjustment has not yet been built.
+
+VLC source run 51159259551 completed successfully for source revision
+c650ce1a4e352cc04192229a8878b8b6c312527d. Its compact evidence contains 366
+GNU ld maps: one for each of the 364 packaged plugin DLLs, plus libvlc.dll
+and libvlccore.dll. The recorded map hashes and per-output/package hashes
+were checked for all 366 index rows. These maps identify active archive
+members and link inputs, but they have not yet been fully joined to the exact
+source archive contents and applicable license/copyright notices. This VLC
+build does not resolve FFmpeg's failed GPLv2 candidate or close the combined
+package's license review.
 
 3. VLC
 
@@ -677,8 +684,12 @@ compatibility or authorize a claim that the complete MSIX is GPLv3.
 Follow-up on 2026-12-22: Publisher selected rebuilding/reducing components
 for the existing GPL-2.0-or-later route and self-reported authority to use
 GPL-3.0-or-later for KielPlay if needed. This authority is not independently
-verified. The GPLv2-targeted FFmpeg recipe and linker-map instrumentation are
-unbuilt; no compatibility conclusion or release approval follows from them.
+verified. The first GPLv2 FFmpeg configure failed because GMP was enabled
+despite requiring version 3; GMP is now disabled in the candidate recipe,
+pending a successful rebuild. The VLC linker-map run succeeded and the map
+index hashes were checked, but source/license reconciliation remains
+incomplete. No compatibility conclusion or release approval follows from
+these findings.
 Release authorization: Not granted
 
 PRIMARY REFERENCES

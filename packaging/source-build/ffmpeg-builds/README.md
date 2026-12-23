@@ -63,7 +63,8 @@ Available variants:
 * `nonfree-shared` Same again, but with the nonfree set of dependencies.
 
 KielPlay's source workflow uses the local `win64-gpl2-shared` variant. It
-enables GPL code without `--enable-version3` and packages `COPYING.GPLv2`.
+enables GPL code without `--enable-version3`, disables GMP (which FFmpeg
+configure identifies as version-3-only), and packages `COPYING.GPLv2`.
 This is a candidate GPLv2-compatible configuration; the configure/build
 output and linked dependency closure must still be reviewed before release.
 The source workflow records per-output GNU ld maps and a hash index associating
