@@ -36,7 +36,8 @@ tracks to playlists. The player uses embedded or nearby album art and can
 optionally search the iTunes catalog for missing artwork; online lookup is
 off by default. Settings can remember the last local music track and its queue;
 KielPlay restores it ready to resume without autoplaying. Supported online
-streams and local media use VLC, and YouTube uses the embedded WebView player.
+streams and local media use the native Qt media player, and YouTube uses the
+embedded WebView player.
 Playback controls remain in a bottom bar while browsing; the player supports
 shuffle, repeat, previous/next, fullscreen, speed controls, seek shortcuts,
 video rotation, zoom-to-fill, and picture adjustments. The existing Home feed's
@@ -109,17 +110,9 @@ The Worker adds the secret to upstream KinoCheck requests and keeps using its
 
 ## Licensing and Microsoft Store packaging
 
-KielPlay source code is licensed under GNU GPL version 2 or (at your option)
-any later version; see [LICENSE](./LICENSE). Copyright is attributed to
-KielTech, the publisher name supplied for this project. Bundled third-party
-components have additional notices in
+KielPlay is proprietary software. Copyright (c) 2026 Onyekwere Ezekiel.
+All Rights Reserved. Bundled third-party components have additional notices in
 [packaging/THIRD_PARTY_NOTICES.txt](./packaging/THIRD_PARTY_NOTICES.txt).
-In KielPlay, open **Settings > About > Open Source Licenses** to view the
-third-party notices included with the installed app.
-A draft source-offer template is in
-[packaging/SOURCE-OFFER-DRAFT.txt](./packaging/SOURCE-OFFER-DRAFT.txt). It is
-not ready to distribute until its URL identifies the exact published source
-and the corresponding source for bundled components is available.
 The [KielPlay privacy policy](./docs/privacy-policy.md) is deployed to GitHub
 Pages by the `Publish privacy policy` workflow after Pages is enabled. Its
 intended public URL is
@@ -128,16 +121,14 @@ deployment requires GitHub Pages to be enabled with **GitHub Actions** as the
 deployment source in the repository settings.
 
 To build the x64 MSIX, use Windows with Python 3.12, the .NET 8 SDK, and the
-Windows SDK's `MakeAppx.exe`. Supply a complete VLC runtime directory, a
-matching FFmpeg `bin` directory and license, the source-derived FFmpeg and VLC
-notice-candidate directories, and the Node.js v24.13.1 executable:
+Windows SDK's `MakeAppx.exe`. Supply an LGPL-only FFmpeg `bin` directory and
+license, the source-derived FFmpeg notice-candidate directory, and the Node.js
+v24.13.1 executable:
 
 ```powershell
 .\packaging\build_msix.ps1 `
-  -VlcRuntimeDirectory "C:\Program Files\VideoLAN\VLC" `
   -FfmpegBinDirectory "C:\path\to\ffmpeg\bin" `
   -FfmpegSourceNoticesDirectory "C:\path\to\ffmpeg-notice-candidates" `
-  -VlcSourceNoticesDirectory "C:\path\to\vlc-source-notices" `
   -NodeExecutablePath "C:\Program Files\nodejs\node.exe"
 ```
 
@@ -149,39 +140,34 @@ for KielPlay, not the display name alone. The pinned Node runtime is bundled
 with yt-dlp's default dependencies, including its EJS scripts, so YouTube
 extraction does not depend on users installing a JavaScript runtime or fetching
 challenge scripts separately.
-The source-build workflows collect notice candidates from the FFmpeg and VLC
-source trees and retained dependency archives. The VLC collector also scans
-loose build inputs for recognized notice filenames and known license-text
-markers, and reports inputs without such markers for review. The MSIX build
-requires both directories and includes them under
-`licenses\FFmpeg-Source-Candidates` and `licenses\VLC-Source-Candidates`.
-These overinclusive sets support review; marker scans, presence, and hashes do
-not by themselves prove which notices apply or that every applicable notice
-has been identified.
+The source-build workflow collects notice candidates from the FFmpeg source
+tree and retained dependency archives. The MSIX build includes the FFmpeg
+candidate set under `licenses\FFmpeg-Source-Candidates` for review. VLC is not
+bundled. For the proprietary release, use and verify an FFmpeg build configured
+without GPL or nonfree features.
 
 This is packaging groundwork, not a completed Store submission. The embedded
 player uses the installed Microsoft Edge WebView2 Evergreen Runtime; it is not
 bundled. Before submitting, test installation on clean Windows 10 and 11
-systems, verify the runtime and audio/download behavior, publish KielPlay's
-source and the corresponding GPL-covered component sources/build materials,
-and complete the Store privacy, listing, and policy declarations. The build
-script copies license notices but does not publish those source materials.
+systems, verify the runtime and audio/download behavior, complete LGPL source
+and notice obligations for third-party components, and complete the Store
+privacy, listing, and policy declarations.
 
 The manual `Build validation MSIX from source runs` workflow downloads the
-successful FFmpeg and VLC source-build artifacts on GitHub-hosted runners,
-validates their build manifests, builds an unsigned validation MSIX on Windows,
-includes both components' collected notice candidates, and verifies the
-packaged FFmpeg/VLC runtimes and notice-file hashes against those exact inputs.
-The FFmpeg and VLC notice candidates are intentionally overinclusive and are
-not an approved final notice set. The workflow uploads a validation-only
-artifact; it does not publish a Store package or complete the still-pending
-corresponding-source offer and notice review.
+successful FFmpeg source-build artifact on GitHub-hosted runners, validates its
+build manifest, builds an unsigned validation MSIX on Windows, includes the
+FFmpeg collected notice candidates, and verifies the packaged FFmpeg runtime
+and notice-file hashes against those exact inputs. The FFmpeg notice candidates
+are intentionally overinclusive and are not an approved final notice set. The
+workflow uploads a validation-only
+artifact; it does not publish a Store package or complete license and notice
+closure for the third-party components.
 
 The manual `Build corresponding-source candidate` workflow can then assemble a
 versioned source-bundle candidate on a GitHub-hosted runner from those exact
 source-build artifacts and the validation MSIX evidence. It verifies the
 recorded run IDs, source build manifests, and MSIX hash, and retains the
-FFmpeg/VLC source inputs and build records. The result is a temporary workflow
-artifact only; the workflow does not create a public release or a completed
-source offer. Applicable third-party notices and source closure still require
-review before any public distribution.
+FFmpeg source inputs and build records. The result is a temporary workflow
+artifact only; the workflow does not create a public release or complete
+third-party source and notice obligations. Those obligations still require
+review before public distribution.

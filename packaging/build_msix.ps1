@@ -1,9 +1,6 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [string]$VlcRuntimeDirectory,
-
-    [Parameter(Mandatory = $true)]
     [string]$FfmpegBinDirectory,
 
     [Parameter(Mandatory = $true)]
@@ -11,9 +8,6 @@ param(
 
     [Parameter(Mandatory = $true)]
     [string]$FfmpegSourceNoticesDirectory,
-
-    [Parameter(Mandatory = $true)]
-    [string]$VlcSourceNoticesDirectory,
 
     [string]$MakeAppxPath,
 
@@ -31,14 +25,10 @@ if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path $projectRoot "artifacts\msix"
 }
 
-$VlcRuntimeDirectory = (Resolve-Path -LiteralPath $VlcRuntimeDirectory).Path
 $FfmpegBinDirectory = (Resolve-Path -LiteralPath $FfmpegBinDirectory).Path
 $NodeExecutablePath = (Resolve-Path -LiteralPath $NodeExecutablePath).Path
 $FfmpegSourceNoticesDirectory = (
     Resolve-Path -LiteralPath $FfmpegSourceNoticesDirectory
-).Path
-$VlcSourceNoticesDirectory = (
-    Resolve-Path -LiteralPath $VlcSourceNoticesDirectory
 ).Path
 foreach ($noticeFile in @(
     (Join-Path $FfmpegSourceNoticesDirectory "README.txt"),
@@ -49,29 +39,21 @@ foreach ($noticeFile in @(
         throw "Required FFmpeg notice-candidate input is missing: $noticeFile"
     }
 }
-foreach ($noticeFile in @(
-    (Join-Path $VlcSourceNoticesDirectory "README.txt"),
-    (Join-Path $VlcSourceNoticesDirectory "VLC-SOURCE-NOTICE-CANDIDATES.csv"),
-    (Join-Path $VlcSourceNoticesDirectory "files")
-)) {
-    if (-not (Test-Path -LiteralPath $noticeFile)) {
-        throw "Required VLC notice-candidate input is missing: $noticeFile"
-    }
-}
 $ffmpegPath = Join-Path $FfmpegBinDirectory "ffmpeg.exe"
 $ffprobePath = Join-Path $FfmpegBinDirectory "ffprobe.exe"
 $ffmpegLicense = Join-Path (Split-Path $FfmpegBinDirectory -Parent) "LICENSE.txt"
 $nodeLicense = Join-Path $PSScriptRoot "licenses\Node-v24.13.1-LICENSE.txt"
+$qtLicense = Join-Path $PSScriptRoot "licenses\LGPL-3.0.txt"
+$qtMultimediaNotices = Join-Path `
+    $PSScriptRoot "licenses\QtMultimedia-THIRD-PARTY-NOTICES.txt"
 
 foreach ($requiredPath in @(
-    (Join-Path $VlcRuntimeDirectory "libvlc.dll"),
-    (Join-Path $VlcRuntimeDirectory "libvlccore.dll"),
-    (Join-Path $VlcRuntimeDirectory "plugins"),
     $ffmpegPath,
     $ffprobePath,
     $ffmpegLicense,
+    $qtLicense,
+    $qtMultimediaNotices,
     $nodeLicense,
-    (Join-Path $projectRoot "LICENSE"),
     (Join-Path $projectRoot "packaging\THIRD_PARTY_NOTICES.txt"),
     (Join-Path $projectRoot "icon.ico"),
     (Join-Path $projectRoot "kielplay.jpg")
@@ -237,7 +219,6 @@ try {
         "--distpath", $distDirectory,
         "--workpath", $workPath,
         "--specpath", $workPath,
-        "--hidden-import", "vlc",
         "--add-data", "$(Join-Path $projectRoot 'kielplay.jpg');.",
         "--add-data", "$(Join-Path $projectRoot 'icon.ico');.",
         "--add-data", "$helperDirectory;youtube_webview\publish",
@@ -258,33 +239,14 @@ try {
     $packageSource = Join-Path $distDirectory "KielPlay"
     Copy-Item -Path (Join-Path $packageSource "*") `
         -Destination $packageDirectory -Recurse -Force
-    Copy-Item -Path $VlcRuntimeDirectory `
-        -Destination (Join-Path $packageDirectory "vlc") -Recurse
-    $stagedVlc = Join-Path $packageDirectory "vlc"
-    $stagedPlugins = Join-Path $stagedVlc "plugins"
-    $pluginCache = Join-Path $stagedPlugins "plugins.dat"
-    if (Test-Path -LiteralPath $pluginCache) {
-        Remove-Item -LiteralPath $pluginCache -Force
-    }
-    $vlcCacheGenerator = Join-Path $stagedVlc "vlc-cache-gen.exe"
-    if (Test-Path -LiteralPath $vlcCacheGenerator) {
-        Remove-Item -LiteralPath $vlcCacheGenerator -Force
-    }
-    $vlcUninstallLog = Join-Path $stagedVlc "uninstall.log"
-    if (Test-Path -LiteralPath $vlcUninstallLog) {
-        Remove-Item -LiteralPath $vlcUninstallLog -Force
-    }
-    $vlcUninstaller = Join-Path $stagedVlc "uninstall.exe"
-    if (Test-Path -LiteralPath $vlcUninstaller) {
-        Remove-Item -LiteralPath $vlcUninstaller -Force
-    }
-    $vlcValidator = Join-Path $PSScriptRoot "validate_vlc_runtime.py"
-    & $buildPython $vlcValidator --runtime-dir $stagedVlc
+    & $buildPython `
+        (Join-Path $PSScriptRoot "verify_proprietary_build.py") `
+        --ffmpeg-bin $FfmpegBinDirectory `
+        --ffmpeg-license $ffmpegLicense `
+        --qt-package-root $packageDirectory `
+        --output (Join-Path $workDirectory "PROPRIETARY-BUILD-CHECKS.txt")
     if ($LASTEXITCODE -ne 0) {
-        throw "The staged VLC runtime failed validation."
-    }
-    if (Test-Path -LiteralPath $pluginCache) {
-        Remove-Item -LiteralPath $pluginCache -Force
+        throw "The LGPL/shared FFmpeg and dynamic Qt checks failed."
     }
 
     Get-ChildItem -LiteralPath $FfmpegBinDirectory -File |
@@ -296,29 +258,12 @@ try {
     $licenseDirectory = Join-Path $packageDirectory "licenses\FFmpeg"
     New-Item -ItemType Directory -Path $licenseDirectory -Force | Out-Null
     Copy-Item -LiteralPath $ffmpegLicense -Destination $licenseDirectory
-    $vlcLicenseDirectory = Join-Path $packageDirectory "licenses\VLC"
-    New-Item -ItemType Directory -Path $vlcLicenseDirectory -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $stagedVlc "COPYING.txt") `
-        -Destination (Join-Path $vlcLicenseDirectory "COPYING.txt")
-    $vlcNoticeIndex = Import-Csv -LiteralPath (Join-Path `
-        $VlcSourceNoticesDirectory "VLC-SOURCE-NOTICE-CANDIDATES.csv")
-    $lgpl21Candidates = @(
-        $vlcNoticeIndex | Where-Object {
-            $_.source_archive -match "^additional/vlc-source-[^/]+\.tar\.gz$" -and
-            $_.archive_path -ceq "COPYING.LIB"
-        }
-    )
-    if ($lgpl21Candidates.Count -ne 1 -or
-        $lgpl21Candidates[0].collected_path -notmatch "^files/[^/]+/COPYING\.LIB$") {
-        throw "Expected one root COPYING.LIB from the pinned VLC source archive."
-    }
-    $vlcLgpl21Source = Join-Path $VlcSourceNoticesDirectory `
-        ($lgpl21Candidates[0].collected_path -replace "/", "\")
-    if (-not (Test-Path -LiteralPath $vlcLgpl21Source -PathType Leaf)) {
-        throw "The pinned VLC LGPL-2.1 license text is missing: $vlcLgpl21Source"
-    }
-    Copy-Item -LiteralPath $vlcLgpl21Source `
-        -Destination (Join-Path $vlcLicenseDirectory "COPYING.LIB")
+    $qtLicenseDirectory = Join-Path $packageDirectory "licenses\Qt"
+    New-Item -ItemType Directory -Path $qtLicenseDirectory -Force | Out-Null
+    Copy-Item -LiteralPath $qtLicense `
+        -Destination (Join-Path $qtLicenseDirectory "LGPL-3.0.txt")
+    Copy-Item -LiteralPath $qtMultimediaNotices `
+        -Destination (Join-Path $qtLicenseDirectory "QtMultimedia-THIRD-PARTY-NOTICES.txt")
     $nodeLicenseDirectory = Join-Path $packageDirectory "licenses\Node"
     New-Item -ItemType Directory -Path $nodeLicenseDirectory -Force | Out-Null
     Copy-Item -LiteralPath $nodeLicense -Destination $nodeLicenseDirectory
@@ -333,8 +278,6 @@ try {
     New-Item -ItemType Directory -Path $pythonRuntimeLicenseDirectory -Force | Out-Null
     Copy-Item -LiteralPath $pythonLicense `
         -Destination (Join-Path $pythonRuntimeLicenseDirectory "LICENSE.txt")
-    Copy-Item -LiteralPath (Join-Path $projectRoot "LICENSE") `
-        -Destination $packageDirectory
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "THIRD_PARTY_NOTICES.txt") `
         -Destination (Join-Path $packageDirectory "THIRD-PARTY-NOTICES.txt")
     $ffmpegNoticeDestination = Join-Path `
@@ -342,11 +285,6 @@ try {
     New-Item -ItemType Directory -Path $ffmpegNoticeDestination -Force | Out-Null
     Copy-Item -Path (Join-Path $FfmpegSourceNoticesDirectory "*") `
         -Destination $ffmpegNoticeDestination -Recurse -Force
-    $vlcNoticeDestination = Join-Path `
-        $packageDirectory "licenses\VLC-Source-Candidates"
-    New-Item -ItemType Directory -Path $vlcNoticeDestination -Force | Out-Null
-    Copy-Item -Path (Join-Path $VlcSourceNoticesDirectory "*") `
-        -Destination $vlcNoticeDestination -Recurse -Force
     Copy-Item -LiteralPath $manifestPath `
         -Destination (Join-Path $packageDirectory "AppxManifest.xml")
 
@@ -406,16 +344,14 @@ try {
     foreach ($requiredPackageFile in @(
         "AppxManifest.xml",
         "KielPlay.exe",
-        "vlc\libvlc.dll",
         "ffmpeg.exe",
         "ffprobe.exe",
         "node.exe",
         "youtube_webview\publish\YoutubeWebViewHost.exe",
-        "LICENSE",
         "THIRD-PARTY-NOTICES.txt",
         "licenses\FFmpeg\LICENSE.txt",
-        "licenses\VLC\COPYING.txt",
-        "licenses\VLC\COPYING.LIB",
+        "licenses\Qt\LGPL-3.0.txt",
+        "licenses\Qt\QtMultimedia-THIRD-PARTY-NOTICES.txt",
         "licenses\PythonRuntime\LICENSE.txt",
         "licenses\DotNetRuntime\LICENSE.TXT",
         "licenses\DotNetRuntime\THIRD-PARTY-NOTICES.TXT",
@@ -436,9 +372,7 @@ try {
     }
     foreach ($requiredNoticeFile in @(
         "licenses\FFmpeg-Source-Candidates\README.txt",
-        "licenses\FFmpeg-Source-Candidates\FFMPEG-SOURCE-NOTICE-CANDIDATES.csv",
-        "licenses\VLC-Source-Candidates\README.txt",
-        "licenses\VLC-Source-Candidates\VLC-SOURCE-NOTICE-CANDIDATES.csv"
+        "licenses\FFmpeg-Source-Candidates\FFMPEG-SOURCE-NOTICE-CANDIDATES.csv"
     )) {
         if (-not (Test-Path -LiteralPath (Join-Path $verificationDirectory $requiredNoticeFile))) {
             throw "Required notice-candidate file is missing from the MSIX: $requiredNoticeFile"
@@ -486,8 +420,8 @@ try {
         -File -Recurse -ErrorAction SilentlyContinue) {
         throw "A cookies.txt file was unexpectedly included in the MSIX."
     }
-    if (Test-Path -LiteralPath (Join-Path $verificationDirectory "vlc\uninstall.exe")) {
-        throw "The VLC uninstaller was unexpectedly included in the MSIX."
+    if (Test-Path -LiteralPath (Join-Path $verificationDirectory "vlc")) {
+        throw "A VLC runtime directory was unexpectedly included in the MSIX."
     }
 
     $pythonDistributionJson = & $buildPython -c `
@@ -501,19 +435,35 @@ try {
     $pyInstallerDistribution = $pythonDistributions |
         Where-Object { $_.name -ieq "PyInstaller" } |
         Select-Object -First 1
-    $pysideDistribution = $pythonDistributions |
-        Where-Object { $_.name -ieq "PySide6" } |
-        Select-Object -First 1
     $shibokenDistribution = $pythonDistributions |
         Where-Object { $_.name -ieq "shiboken6" } |
         Select-Object -First 1
+    $pysideAddonsDistribution = $pythonDistributions |
+        Where-Object { $_.name -ieq "PySide6_Addons" } |
+        Select-Object -First 1
+    $pysideEssentialsDistribution = $pythonDistributions |
+        Where-Object { $_.name -ieq "PySide6_Essentials" } |
+        Select-Object -First 1
     foreach ($requiredDistribution in @(
         $pyInstallerDistribution,
-        $pysideDistribution,
+        $pysideAddonsDistribution,
+        $pysideEssentialsDistribution,
         $shibokenDistribution
     )) {
         if ($null -eq $requiredDistribution) {
             throw "Required Python component metadata is missing from the build environment."
+        }
+        $prohibitedDistributions = @(
+            "mutagen",
+            "python-vlc",
+            "PySide6",
+            "PySide6_Pdf",
+            "PySide6_WebEngine"
+        )
+        foreach ($prohibitedName in $prohibitedDistributions) {
+            if ($pythonDistributions.name -contains $prohibitedName) {
+                throw "A prohibited Python distribution is installed: $prohibitedName"
+            }
         }
     }
     $ffmpegVersionLines = & $ffmpegPath -version 2>&1
@@ -521,11 +471,6 @@ try {
         throw "Could not read the FFmpeg version from the packaged build input."
     }
     $ffmpegVersion = ($ffmpegVersionLines | Select-Object -First 1).ToString().Trim()
-    $vlcVersion = (Get-Item -LiteralPath `
-        (Join-Path $VlcRuntimeDirectory "libvlc.dll")).VersionInfo.ProductVersion
-    if (-not $vlcVersion) {
-        $vlcVersion = "Not embedded in libvlc.dll PE version metadata"
-    }
     $peVersionRows = foreach ($packageFile in Get-ChildItem `
         -LiteralPath $verificationDirectory -File -Recurse |
         Where-Object { $_.Extension -in @(".dll", ".exe", ".pyd") }) {
@@ -548,7 +493,6 @@ try {
         source_commit = $env:KIELPLAY_SOURCE_COMMIT
         source_workflow_runs = [ordered]@{
             ffmpeg = $env:FFMPEG_RUN_ID
-            vlc = $env:VLC_RUN_ID
         }
         versions = @(
             [ordered]@{
@@ -562,11 +506,6 @@ try {
                 evidence = "ffmpeg.exe -version output"
             },
             [ordered]@{
-                name = "VLC"
-                version = $vlcVersion
-                evidence = "libvlc.dll PE product version"
-            },
-            [ordered]@{
                 name = "CPython"
                 version = $pythonVersion.Trim()
                 evidence = "MSIX build interpreter"
@@ -577,8 +516,13 @@ try {
                 evidence = "installed distribution metadata"
             },
             [ordered]@{
-                name = "PySide6"
-                version = $pysideDistribution.version
+                name = "PySide6_Addons"
+                version = $pysideAddonsDistribution.version
+                evidence = "installed distribution metadata"
+            },
+            [ordered]@{
+                name = "PySide6_Essentials"
+                version = $pysideEssentialsDistribution.version
                 evidence = "installed distribution metadata"
             },
             [ordered]@{
@@ -619,8 +563,6 @@ try {
         "FFmpeg-runtime=$FfmpegBinDirectory",
         "FFmpeg-license=$ffmpegLicense",
         "FFmpeg-notices=$FfmpegSourceNoticesDirectory",
-        "VLC-runtime=$VlcRuntimeDirectory",
-        "VLC-notices=$VlcSourceNoticesDirectory",
         "Python-runtime=$pythonBasePrefix",
         "Python-packages=$(Join-Path $venvDirectory 'Lib\site-packages')",
         "Node.js=$NodeExecutablePath",

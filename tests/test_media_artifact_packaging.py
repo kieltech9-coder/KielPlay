@@ -1,5 +1,6 @@
 import csv
 import hashlib
+import importlib.util
 import io
 import json
 import subprocess
@@ -10,6 +11,7 @@ import unittest
 import zipfile
 from pathlib import Path
 from urllib.parse import quote
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,6 +19,13 @@ PREPARE_SCRIPT = ROOT / "packaging" / "prepare_media_artifact.py"
 VERIFY_SCRIPT = ROOT / "packaging" / "verify_msix_media.py"
 INVENTORY_SCRIPT = ROOT / "packaging" / "create_msix_component_inventory.py"
 COLLECT_SCRIPT = ROOT / "packaging" / "collect_source_notice_candidates.py"
+BUILD_CHECKS_PATH = ROOT / "packaging" / "verify_proprietary_build.py"
+BUILD_CHECKS_SPEC = importlib.util.spec_from_file_location(
+    "verify_proprietary_build",
+    BUILD_CHECKS_PATH,
+)
+BUILD_CHECKS = importlib.util.module_from_spec(BUILD_CHECKS_SPEC)
+BUILD_CHECKS_SPEC.loader.exec_module(BUILD_CHECKS)
 
 
 def write_build_manifest(root: Path) -> None:
@@ -182,26 +191,6 @@ class MediaArtifactPackagingTests(unittest.TestCase):
                         f"licenses/FFmpeg-Source-Candidates/{quote(relative, safe='/')}",
                         data,
                     )
-            for file in self.vlc_runtime.rglob("*"):
-                if file.is_file():
-                    data = file.read_bytes()
-                    if changed_vlc_plugin and file.name == "audio.dll":
-                        data = b"changed"
-                    relative = file.relative_to(self.vlc_runtime).as_posix()
-                    archive.writestr(
-                        f"vlc/{quote(relative, safe='/')}",
-                        data,
-                    )
-            for file in self.vlc_notices_runtime.rglob("*"):
-                if file.is_file():
-                    data = file.read_bytes()
-                    if changed_vlc_notice and file.name == "LICENSE.txt":
-                        data = b"changed notice"
-                    relative = file.relative_to(self.vlc_notices_runtime).as_posix()
-                    archive.writestr(
-                        f"licenses/VLC-Source-Candidates/{quote(relative, safe='/')}",
-                        data,
-                    )
         build_metadata = self.root / "build-components.json"
         build_metadata.write_text("{}", encoding="utf-8")
         self._run(
@@ -222,10 +211,6 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             f"FFmpeg-license={self.ffmpeg_runtime / 'LICENSE.txt'}",
             "--source-root",
             f"FFmpeg-notices={self.ffmpeg_notices_runtime}",
-            "--source-root",
-            f"VLC-runtime={self.vlc_runtime}",
-            "--source-root",
-            f"VLC-notices={self.vlc_notices_runtime}",
         )
 
     def test_build_inputs_are_staged_and_hash_verified_in_msix(self) -> None:
@@ -249,8 +234,6 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             ffmpeg_notice_files[0].read_text(encoding="utf-8"),
             "Dependency license",
         )
-        self.assertTrue((self.vlc_notices_runtime / "README.txt").is_file())
-
         msix = self.root / "candidate.msix"
         self._make_msix(msix)
         evidence = self.root / "verification.txt"
@@ -266,32 +249,22 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             str(self.ffmpeg_runtime / "LICENSE.txt"),
             "--ffmpeg-notices",
             str(self.ffmpeg_notices_runtime),
-            "--vlc-runtime",
-            str(self.vlc_runtime),
-            "--vlc-notices",
-            str(self.vlc_notices_runtime),
             "--output",
             str(evidence),
             "--ffmpeg-run-id",
             "101",
-            "--vlc-run-id",
-            "202",
         )
         report = evidence.read_text(encoding="utf-8")
         self.assertIn("FFmpeg runtime files hash-verified: 3", report)
         self.assertIn("FFmpeg license file hash-verified: 1", report)
         self.assertIn("FFmpeg notice-candidate files hash-verified: 4", report)
-        self.assertIn("VLC runtime files hash-verified: 5", report)
-        self.assertIn("VLC notice-candidate files hash-verified: 3", report)
+        self.assertIn("VLC runtime and notice-candidate files: not included", report)
 
     def test_component_inventory_hashes_package_and_matches_exact_inputs(self) -> None:
         msix = self.root / "inventory.msix"
         ffmpeg_input = self.root / "ffmpeg-input"
         ffmpeg_input.mkdir()
         (ffmpeg_input / "ffmpeg.exe").write_bytes(b"exact ffmpeg")
-        vlc_input = self.root / "vlc-input"
-        vlc_input.mkdir()
-        (vlc_input / "COPYING.txt").write_bytes(b"VLC license")
         metadata = self.root / "build-components.json"
         metadata.write_text(
             json.dumps(
@@ -305,7 +278,6 @@ class MediaArtifactPackagingTests(unittest.TestCase):
         )
         with zipfile.ZipFile(msix, "w") as package:
             package.writestr("ffmpeg.exe", b"exact ffmpeg")
-            package.writestr("licenses/VLC/COPYING.txt", b"VLC license")
             package.writestr("generated.dat", b"generated content")
 
         inventory_csv = self.root / "MSIX-PACKAGE-FILE-INVENTORY.csv"
@@ -325,15 +297,13 @@ class MediaArtifactPackagingTests(unittest.TestCase):
                 str(metadata),
                 "--source-root",
                 f"FFmpeg-runtime={ffmpeg_input}",
-                "--source-root",
-                f"VLC-runtime={vlc_input}",
             ],
             capture_output=True,
             text=True,
         )
         self.assertEqual(result.returncode, 0, msg=result.stderr)
         self.assertIn(
-            "files: 3; exact source/build-reference matches: 2; unmatched: 1",
+            "files: 2; exact source/build-reference matches: 1; unmatched: 1",
             result.stdout,
         )
         self.assertIn("Component versions: FFmpeg=test-version", result.stdout)
@@ -341,16 +311,12 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             rows = {row["package_path"]: row for row in csv.DictReader(source)}
         self.assertEqual(
             set(rows),
-            {"ffmpeg.exe", "licenses/VLC/COPYING.txt", "generated.dat"},
+            {"ffmpeg.exe", "generated.dat"},
         )
         self.assertEqual(rows["ffmpeg.exe"]["component_family"], "FFmpeg")
         self.assertIn(
             "FFmpeg-runtime:ffmpeg.exe",
             rows["ffmpeg.exe"]["exact_build_reference_matches"],
-        )
-        self.assertEqual(
-            rows["licenses/VLC/COPYING.txt"]["component_family"],
-            "VLC license and notice files",
         )
         self.assertEqual(
             rows["generated.dat"]["exact_build_reference_matches"],
@@ -361,7 +327,7 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             result_data["msix"]["sha256"],
             hashlib.sha256(msix.read_bytes()).hexdigest(),
         )
-        self.assertEqual(result_data["msix"]["package_file_count"], 3)
+        self.assertEqual(result_data["msix"]["package_file_count"], 2)
         self.assertEqual(
             result_data["inventory"]["files_without_exact_source_hash_match"],
             1,
@@ -386,9 +352,11 @@ class MediaArtifactPackagingTests(unittest.TestCase):
         )
         self.assertIn("Build checksum mismatch", result.stderr)
 
-    def test_msix_verification_rejects_changed_vlc_runtime_file(self) -> None:
-        msix = self.root / "tampered.msix"
-        self._make_msix(msix, changed_vlc_plugin=True)
+    def test_msix_verification_rejects_vlc_runtime(self) -> None:
+        msix = self.root / "with-vlc.msix"
+        self._make_msix(msix)
+        with zipfile.ZipFile(msix, "a") as archive:
+            archive.writestr("vlc/libvlc.dll", b"prohibited runtime")
         result = self._run(
             sys.executable,
             "-B",
@@ -401,23 +369,22 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             str(self.ffmpeg_runtime / "LICENSE.txt"),
             "--ffmpeg-notices",
             str(self.ffmpeg_notices_runtime),
-            "--vlc-runtime",
-            str(self.vlc_runtime),
-            "--vlc-notices",
-            str(self.vlc_notices_runtime),
             "--output",
             str(self.root / "rejected.txt"),
             "--ffmpeg-run-id",
             "101",
-            "--vlc-run-id",
-            "202",
             expected=1,
         )
-        self.assertIn("VLC file hash mismatch", result.stderr)
+        self.assertIn("must not contain VLC runtime", result.stderr)
 
-    def test_msix_verification_rejects_changed_vlc_notice_candidate(self) -> None:
-        msix = self.root / "tampered-notices.msix"
-        self._make_msix(msix, changed_vlc_notice=True)
+    def test_msix_verification_rejects_vlc_notice_directory(self) -> None:
+        msix = self.root / "with-vlc-notice.msix"
+        self._make_msix(msix)
+        with zipfile.ZipFile(msix, "a") as archive:
+            archive.writestr(
+                "licenses/VLC-Source-Candidates/README.txt",
+                b"obsolete VLC notices",
+            )
         result = self._run(
             sys.executable,
             "-B",
@@ -430,19 +397,13 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             str(self.ffmpeg_runtime / "LICENSE.txt"),
             "--ffmpeg-notices",
             str(self.ffmpeg_notices_runtime),
-            "--vlc-runtime",
-            str(self.vlc_runtime),
-            "--vlc-notices",
-            str(self.vlc_notices_runtime),
             "--output",
             str(self.root / "rejected-notices.txt"),
             "--ffmpeg-run-id",
             "101",
-            "--vlc-run-id",
-            "202",
             expected=1,
         )
-        self.assertIn("VLC notice-candidate file hash mismatch", result.stderr)
+        self.assertIn("must not contain VLC runtime", result.stderr)
 
     def test_msix_verification_rejects_changed_ffmpeg_notice_candidate(self) -> None:
         msix = self.root / "tampered-ffmpeg-notices.msix"
@@ -459,16 +420,10 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             str(self.ffmpeg_runtime / "LICENSE.txt"),
             "--ffmpeg-notices",
             str(self.ffmpeg_notices_runtime),
-            "--vlc-runtime",
-            str(self.vlc_runtime),
-            "--vlc-notices",
-            str(self.vlc_notices_runtime),
             "--output",
             str(self.root / "rejected-ffmpeg-notices.txt"),
             "--ffmpeg-run-id",
             "101",
-            "--vlc-run-id",
-            "202",
             expected=1,
         )
         self.assertIn("FFmpeg notice-candidate file hash mismatch", result.stderr)
@@ -603,6 +558,79 @@ class MediaArtifactPackagingTests(unittest.TestCase):
             (output / row["collected_path"]).read_bytes(),
             b"license notice",
         )
+
+
+class ProprietaryBuildVerificationTests(unittest.TestCase):
+    def test_qt_and_shiboken_modules_are_checked_as_replaceable_dlls(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for module_name, dll_name in BUILD_CHECKS.QT_MODULE_IMPORTS.items():
+                (root / module_name).write_bytes(b"module")
+                (root / dll_name).write_bytes(b"library")
+            for dll_name in BUILD_CHECKS.QT_MULTIMEDIA_FFMPEG_IMPORTS:
+                (root / dll_name).write_bytes(b"library")
+            (root / "pyside6.abi3.dll").write_bytes(b"library")
+            shiboken_directory = root / "shiboken6"
+            shiboken_directory.mkdir()
+            (shiboken_directory / "Shiboken.pyd").write_bytes(b"module")
+            (shiboken_directory / "shiboken6.abi3.dll").write_bytes(b"library")
+            plugin = root / "plugins" / "multimedia" / "ffmpegmediaplugin.dll"
+            plugin.parent.mkdir(parents=True)
+            plugin.write_bytes(b"plugin")
+
+            def imports_for(path):
+                name = path.name.lower()
+                if name == "ffmpegmediaplugin.dll":
+                    return BUILD_CHECKS.QT_MULTIMEDIA_FFMPEG_IMPORTS
+                if name == "shiboken.pyd":
+                    return {"shiboken6.abi3.dll"}
+                return (
+                    BUILD_CHECKS.PYSIDE_BINDING_DLLS
+                    | {BUILD_CHECKS.QT_MODULE_IMPORTS[name]}
+                )
+
+            with patch.object(
+                BUILD_CHECKS,
+                "pe_imports",
+                side_effect=imports_for,
+            ):
+                checked = BUILD_CHECKS.validate_qt_dynamic_linking(root)
+
+            self.assertIn("shiboken.pyd", checked)
+            self.assertIn("qtmultimediawidgets.pyd", checked)
+            (root / "QtAxContainer.pyd").write_bytes(b"unreviewed module")
+            with self.assertRaisesRegex(RuntimeError, "outside the reviewed"):
+                BUILD_CHECKS.validate_qt_dynamic_linking(root)
+
+    def test_ffmpeg_build_check_rejects_gpl_and_nonfree_flags(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("ffmpeg.exe", "ffprobe.exe"):
+                (root / name).write_bytes(b"executable")
+            license_file = root / "LICENSE.txt"
+            license_file.write_text(
+                "GNU Lesser General Public License",
+                encoding="utf-8",
+            )
+            for name in ("avcodec-63.dll", "avformat-63.dll", "avutil-61.dll"):
+                (root / name).write_bytes(b"library")
+
+            for prohibited_flag in ("--enable-gpl", "--enable-nonfree"):
+                result = subprocess.CompletedProcess(
+                    args=[],
+                    returncode=0,
+                    stdout=(
+                        "--enable-shared --disable-static "
+                        f"{prohibited_flag}\n"
+                    ),
+                    stderr="",
+                )
+                with self.subTest(flag=prohibited_flag), patch.object(
+                    BUILD_CHECKS.subprocess,
+                    "run",
+                    return_value=result,
+                ), self.assertRaisesRegex(RuntimeError, "prohibited"):
+                    BUILD_CHECKS.validate_ffmpeg_build(root, license_file)
 
 
 if __name__ == "__main__":

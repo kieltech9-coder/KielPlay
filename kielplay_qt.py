@@ -1,5 +1,5 @@
-# Copyright (C) 2026 KielTech
-# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (c) 2026 Onyekwere Ezekiel
+# Proprietary software
 
 import base64
 import binascii
@@ -102,6 +102,109 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from PySide6.QtMultimedia import (
+    QAudioOutput,
+    QMediaPlayer,
+)
+from PySide6.QtMultimediaWidgets import QVideoWidget
+
+
+class QtMediaPlayerAdapter:
+    def __init__(self, parent, video_surface):
+        self.player = QMediaPlayer(parent)
+        self.audio_output = QAudioOutput(parent)
+        self.player.setAudioOutput(self.audio_output)
+        self.player.setVideoOutput(video_surface.video_widget)
+        self._source = None
+
+    def set_source(self, source):
+        if Path(source).is_file():
+            url = QUrl.fromLocalFile(str(Path(source).resolve()))
+        else:
+            url = QUrl(source)
+        self._source = url
+        self.player.setSource(url)
+
+    def set_media(self, media):
+        if hasattr(media, "source"):
+            self.set_source(media.source)
+        elif isinstance(media, QUrl):
+            self._source = media
+            self.player.setSource(media)
+
+    def get_media(self):
+        return type("QtMediaSource", (), {"source": self._source.toString()})()
+
+    def play(self):
+        self.player.play()
+        return 0
+
+    def pause(self):
+        self.player.pause()
+        return 0
+
+    def stop(self):
+        self.player.stop()
+        return 0
+
+    def is_playing(self):
+        return self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState
+
+    def get_time(self):
+        return max(0, self.player.position())
+
+    def get_length(self):
+        return max(0, self.player.duration())
+
+    def set_time(self, milliseconds):
+        self.player.setPosition(max(0, int(milliseconds)))
+        return 0
+
+    def set_rate(self, rate):
+        self.player.setPlaybackRate(rate)
+        return 0
+
+    def audio_set_volume(self, value):
+        self.audio_output.setVolume(max(0, min(100, int(value))) / 100)
+        return 0
+
+    def audio_set_mute(self, muted):
+        self.audio_output.setMuted(bool(muted))
+        return 0
+
+    def get_state(self):
+        if self.player.error() != QMediaPlayer.Error.NoError:
+            return "error"
+        state = self.player.playbackState()
+        if state == QMediaPlayer.PlaybackState.StoppedState:
+            return "ended" if self.player.position() >= self.player.duration() and self.player.duration() > 0 else "stopped"
+        if state == QMediaPlayer.PlaybackState.PausedState:
+            return "paused"
+        return "playing"
+
+    def video_get_size(self):
+        surface = self.player.videoSink()
+        if surface is not None:
+            size = surface.videoSize()
+            if size.isValid():
+                return size.width(), size.height()
+        return 0, 0
+
+    def get_fps(self):
+        return None
+
+    def release(self):
+        self.stop()
+
+    def set_equalizer(self, equalizer):
+        del equalizer
+        return -1
+
+    def video_set_adjust_int(self, _option, _value):
+        return -1
+
+    def video_set_adjust_float(self, _option, _value):
+        return -1
 
 
 HOME_CATEGORIES = (
@@ -127,11 +230,20 @@ STARTUP_ICON_DURATION_MS = 2500
 AUDIO_EQUALIZER_BAND_COUNT = 10
 
 
-class VlcVideoSurface(QFrame):
+class QtVideoSurface(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.video_frame = QImage()
         self.zoom_to_fill = False
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self.video_widget = QVideoWidget(self)
+        self.video_widget.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Expanding,
+        )
+        layout.addWidget(self.video_widget)
 
     def set_video_frame(self, frame):
         self.video_frame = frame
@@ -139,6 +251,12 @@ class VlcVideoSurface(QFrame):
 
     def set_zoom_to_fill(self, enabled):
         self.zoom_to_fill = bool(enabled)
+        aspect_ratio_mode = (
+            Qt.AspectRatioMode.KeepAspectRatioByExpanding
+            if self.zoom_to_fill
+            else Qt.AspectRatioMode.KeepAspectRatio
+        )
+        self.video_widget.setAspectRatioMode(aspect_ratio_mode)
         self.update()
 
     def paintEvent(self, _event):
@@ -1392,32 +1510,6 @@ def find_usable_ffmpeg():
     return None
 
 
-def configure_vlc_runtime():
-    candidates = [Path(services.BASE_DIR) / "vlc"]
-    candidates.extend(
-        Path(program_files) / "VideoLAN" / "VLC"
-        for program_files in (
-            os.environ.get("ProgramFiles"),
-            os.environ.get("ProgramFiles(x86)"),
-        )
-        if program_files
-    )
-
-    for vlc_dir in candidates:
-        libvlc = vlc_dir / "libvlc.dll"
-        plugins = vlc_dir / "plugins"
-        if libvlc.is_file() and plugins.is_dir():
-            os.environ.setdefault("PYTHON_VLC_LIB_PATH", str(libvlc))
-            os.environ.setdefault("PYTHON_VLC_MODULE_PATH", str(vlc_dir))
-            os.environ.setdefault("VLC_PLUGIN_PATH", str(plugins))
-            return vlc_dir
-
-    os.environ.setdefault(
-        "VLC_PLUGIN_PATH", r"C:\Program Files\VideoLAN\VLC\plugins"
-    )
-    return None
-
-
 def download_runtime_options():
     options = {
         "quiet": True,
@@ -2111,7 +2203,7 @@ class MusicMetadataWorker(QRunnable):
         path = self.media_path
         metadata = {"title": path.stem}
         try:
-            audio = services.MutagenFile(path, easy=True)
+            audio = services.read_media_metadata(path)
             if audio is not None:
                 tags = audio.tags or {}
                 for field in ("title", "artist", "album", "genre"):
@@ -2130,7 +2222,7 @@ class MusicMetadataWorker(QRunnable):
                 duration = getattr(getattr(audio, "info", None), "length", 0)
                 if duration:
                     metadata["duration_ms"] = int(duration * 1000)
-        except (services.MutagenError, OSError, ValueError):
+        except (services.MediaMetadataError, OSError, ValueError):
             logging.debug(
                 "Couldn't read music metadata for %s",
                 path,
@@ -2170,7 +2262,7 @@ class MusicArtworkWorker(QRunnable):
 
     @staticmethod
     def load_online_artwork(path):
-        audio = services.MutagenFile(path, easy=True)
+        audio = services.read_media_metadata(path)
         tags = audio.tags if audio is not None else None
         title = services.MediaServices.music_tag_value(tags, "title") or path.stem
         artist = services.MediaServices.music_tag_value(tags, "artist")
@@ -2247,7 +2339,7 @@ class MusicArtworkWorker(QRunnable):
 
         try:
             image_data = services.MediaServices.extract_playlist_album_artwork(path)
-        except (services.MutagenError, OSError, ValueError):
+        except (services.MediaMetadataError, OSError, ValueError):
             logging.debug(
                 "Couldn't read embedded music artwork for %s",
                 path,
@@ -2302,7 +2394,7 @@ class MusicArtworkWorker(QRunnable):
                         str(path),
                         "Online album-art lookup failed. Check your internet connection.",
                     )
-                except (services.MutagenError, OSError, ValueError):
+                except (services.MediaMetadataError, OSError, ValueError):
                     logging.debug(
                         "Online album-art lookup failed for %s",
                         path,
@@ -2741,18 +2833,17 @@ class ArchiveDurationWorker(QRunnable):
         )
 
 
-class VlcPlaybackSignals(QObject):
-    ready = Signal(int, object, object)
+class MediaPlaybackSignals(QObject):
+    ready = Signal(int, str)
     failed = Signal(int, str)
 
 
-class VlcPlaybackWorker(QRunnable):
-    def __init__(self, request_id, item, rotation=0):
+class MediaPlaybackResolver(QRunnable):
+    def __init__(self, request_id, item):
         super().__init__()
         self.request_id = request_id
         self.item = dict(item)
-        self.rotation = rotation
-        self.signals = VlcPlaybackSignals()
+        self.signals = MediaPlaybackSignals()
 
     @staticmethod
     def resolve_stream_url(item):
@@ -2778,44 +2869,15 @@ class VlcPlaybackWorker(QRunnable):
         return stream_url
 
     def run(self):
-        instance = None
-        player = None
         try:
             stream_url = self.resolve_stream_url(self.item)
-            configure_vlc_runtime()
-            import vlc
-
-            instance = vlc.Instance("--no-osd")
-            if instance is None:
-                raise RuntimeError("VLC couldn't initialize the media player.")
-            player = instance.media_player_new()
-            media = instance.media_new(stream_url)
-            headers = self.item.get("http_headers") or {}
-            for name, option in (
-                ("User-Agent", "http-user-agent"),
-                ("Referer", "http-referrer"),
-            ):
-                if headers.get(name):
-                    media.add_option(f":{option}={headers[name]}")
-            if self.rotation:
-                media.add_option(":video-filter=transform")
-                media.add_option(f":transform-type={self.rotation}")
-            player.set_media(media)
-            self.signals.ready.emit(self.request_id, instance, player)
         except Exception as error:
-            for resource in (player, instance):
-                if resource is not None:
-                    try:
-                        resource.release()
-                    except Exception:
-                        logging.warning(
-                            "Couldn't release a failed VLC playback resource.",
-                            exc_info=True,
-                        )
             self.signals.failed.emit(
                 self.request_id,
-                str(error) or "VLC couldn't start this media stream.",
+                str(error) or "The media source couldn't be resolved.",
             )
+            return
+        self.signals.ready.emit(self.request_id, stream_url)
 
 
 class HomeFeedModel(QAbstractListModel):
@@ -5550,7 +5612,7 @@ class HomeWindow(QMainWindow):
             QStackedLayout.StackingMode.StackAll
         )
 
-        self.player_surface = VlcVideoSurface()
+        self.player_surface = QtVideoSurface()
         self.player_surface.setObjectName("playerSurface")
         self.player_surface.setMouseTracking(True)
         self.player_surface.setAttribute(
@@ -13470,11 +13532,24 @@ class HomeWindow(QMainWindow):
             self.player_surface.destroy()
             self.player_surface.show()
 
-        worker = VlcPlaybackWorker(request_id, item, self.video_rotation)
+        worker = MediaPlaybackResolver(request_id, item)
         self.playback_workers[request_id] = worker
-        worker.signals.ready.connect(self.vlc_playback_ready)
+        worker.signals.ready.connect(self.media_stream_ready)
         worker.signals.failed.connect(self.vlc_playback_failed)
         self.thread_pool.start(worker)
+
+    def media_stream_ready(self, request_id, stream_url):
+        self.playback_workers.pop(request_id, None)
+        if request_id != self.playback_request_id:
+            return
+        try:
+            player = QtMediaPlayerAdapter(self, self.player_surface)
+            player.set_source(stream_url)
+        except (OSError, RuntimeError, TypeError, ValueError) as error:
+            self.set_player_loading_overlay(False)
+            self.show_playback_error(f"Couldn't play this media: {error}")
+            return
+        self.vlc_playback_ready(request_id, None, player)
 
     def vlc_playback_ready(self, request_id, instance, player):
         self.playback_workers.pop(request_id, None)
@@ -13494,25 +13569,8 @@ class HomeWindow(QMainWindow):
         try:
             if os.name != "nt":
                 raise RuntimeError(
-                    "Embedded VLC playback is currently supported on Windows."
+                    "Embedded media playback is currently supported on Windows."
                 )
-            if self.local_audio_path(self.current_video_item) is None:
-                import vlc
-
-                bridge = VlcVideoFrameBridge(self)
-                bridge.frame_ready.connect(
-                    lambda image, active_request=request_id,
-                    active_bridge=bridge:
-                    self.vlc_video_frame_ready(
-                        active_request,
-                        image,
-                        active_bridge,
-                    )
-                )
-                renderer = VlcVideoFrameRenderer(vlc, bridge)
-                renderer.configure(player)
-                self.vlc_frame_bridge = bridge
-                self.vlc_frame_renderer = renderer
             player.audio_set_volume(self.volume_slider.value())
             player.audio_set_mute(self.volume_slider.value() == 0)
             if self.playback_speed != 1.0:
@@ -13524,12 +13582,8 @@ class HomeWindow(QMainWindow):
                         )
                 except (AttributeError, RuntimeError) as error:
                     status_message = f"Couldn't apply playback speed: {error}"
-            if self.audio_equalizer_enabled:
-                self.apply_audio_equalizer(player)
-                if self.player_status.text():
-                    status_message = self.player_status.text()
             if player.play() == -1:
-                raise RuntimeError("VLC couldn't start this media stream.")
+                raise RuntimeError("The native media player couldn't start this media stream.")
         except Exception as error:
             self.release_vlc_resources(player, instance, renderer)
             if self.vlc_frame_renderer is renderer:
@@ -13588,7 +13642,7 @@ class HomeWindow(QMainWindow):
                 player.stop()
             except Exception:
                 logging.warning(
-                    "Couldn't stop the VLC media player.",
+                    "Couldn't stop the native media player.",
                     exc_info=True,
                 )
         if renderer is not None:
@@ -13598,7 +13652,7 @@ class HomeWindow(QMainWindow):
                 player.release()
             except Exception:
                 logging.warning(
-                    "Couldn't release the VLC media player.",
+                    "Couldn't release the native media player.",
                     exc_info=True,
                 )
         if instance is not None:
@@ -13606,7 +13660,7 @@ class HomeWindow(QMainWindow):
                 instance.release()
             except Exception:
                 logging.warning(
-                    "Couldn't release the VLC instance.",
+                    "Couldn't release the media playback backend.",
                     exc_info=True,
                 )
 
@@ -14523,7 +14577,7 @@ class HomeWindow(QMainWindow):
         if self.current_video_item is not None:
             if self.current_video_item.get("source") == services.YOUTUBE_SOURCE:
                 self.player_status.setText(
-                    "Playback speed controls are available for VLC media only."
+                    "Playback speed isn't available for YouTube videos."
                 )
                 return False
             if self.vlc_player is not None:
@@ -14544,85 +14598,14 @@ class HomeWindow(QMainWindow):
         return True
 
     def apply_audio_equalizer(self, player=None):
-        if player is None:
-            player = self.vlc_player
-        if player is None:
-            if (
-                not self.audio_equalizer_enabled
-                and self.audio_equalizer_handle is not None
-            ):
-                try:
-                    self.audio_equalizer_handle.release()
-                except (AttributeError, RuntimeError) as error:
-                    self.player_status.setText(
-                        f"Couldn't release the audio equalizer: {error}"
-                    )
-                    return False
-                self.audio_equalizer_handle = None
+        del player
+        if not self.audio_equalizer_enabled:
+            self.audio_equalizer_handle = None
             return True
-        if (
-            self.current_video_item is not None
-            and self.current_video_item.get("source") == services.YOUTUBE_SOURCE
-        ):
-            self.player_status.setText(
-                "The audio equalizer is available for VLC media only."
-            )
-            return False
-        equalizer = None
-        created_equalizer = False
-        try:
-            if not self.audio_equalizer_enabled:
-                if player.set_equalizer(None) != 0:
-                    self.player_status.setText(
-                        "Couldn't disable the audio equalizer."
-                    )
-                    return False
-                if self.audio_equalizer_handle is not None:
-                    self.audio_equalizer_handle.release()
-                    self.audio_equalizer_handle = None
-                return True
-
-            import vlc
-
-            equalizer = self.audio_equalizer_handle
-            created_equalizer = equalizer is None
-            if created_equalizer:
-                equalizer = vlc.AudioEqualizer()
-                if equalizer is None:
-                    raise RuntimeError("VLC couldn't create an equalizer.")
-            if equalizer.set_preamp(self.audio_equalizer_preamp) != 0:
-                raise RuntimeError("VLC couldn't set the equalizer preamp.")
-            for index, value in enumerate(self.audio_equalizer_bands):
-                if equalizer.set_amp_at_index(value, index) != 0:
-                    raise RuntimeError(
-                        f"VLC couldn't set equalizer band {index + 1}."
-                    )
-            if player.set_equalizer(equalizer) != 0:
-                raise RuntimeError(
-                    "VLC couldn't apply equalizer settings to this media."
-                )
-            self.audio_equalizer_handle = equalizer
-        except (
-            ImportError,
-            AttributeError,
-            OSError,
-            RuntimeError,
-            TypeError,
-            ValueError,
-        ) as error:
-            if created_equalizer and equalizer is not None:
-                try:
-                    equalizer.release()
-                except (AttributeError, RuntimeError):
-                    logging.warning(
-                        "Couldn't release a failed VLC equalizer.",
-                        exc_info=True,
-                    )
-            self.player_status.setText(
-                f"Couldn't apply the audio equalizer: {error}"
-            )
-            return False
-        return True
+        self.player_status.setText(
+            "Audio equalizer isn't available with the native media player."
+        )
+        return False
 
     def set_audio_equalizer_enabled(self, enabled):
         self.audio_equalizer_enabled = bool(enabled)
@@ -14651,48 +14634,11 @@ class HomeWindow(QMainWindow):
         )
 
     def load_audio_equalizer_preset(self, preset_index, preset_name):
-        try:
-            import vlc
-
-            equalizer = vlc.libvlc_audio_equalizer_new_from_preset(
-                preset_index
-            )
-            if equalizer is None:
-                raise RuntimeError(
-                    f"VLC couldn't load the {preset_name} preset."
-                )
-            try:
-                band_count = vlc.libvlc_audio_equalizer_get_band_count()
-                if band_count != AUDIO_EQUALIZER_BAND_COUNT:
-                    raise RuntimeError(
-                        "This VLC version exposes an unsupported number of "
-                        f"equalizer bands ({band_count})."
-                    )
-                preamp = float(equalizer.get_preamp())
-                bands = [
-                    float(equalizer.get_amp_at_index(index))
-                    for index in range(band_count)
-                ]
-            finally:
-                equalizer.release()
-        except (
-            ImportError,
-            AttributeError,
-            OSError,
-            RuntimeError,
-            TypeError,
-            ValueError,
-        ) as error:
-            self.player_status.setText(
-                f"Couldn't load the {preset_name} equalizer preset: {error}"
-            )
-            return False
-        self.audio_equalizer_preamp = preamp
-        self.audio_equalizer_bands = bands
-        self.audio_equalizer_preset = preset_name
-        if self.audio_equalizer_enabled:
-            return self.apply_audio_equalizer()
-        return True
+        del preset_index
+        self.player_status.setText(
+            f"{preset_name} equalizer presets aren't available with the native media player."
+        )
+        return False
 
     def save_audio_equalizer_settings(self):
         keys = (
@@ -14721,178 +14667,10 @@ class HomeWindow(QMainWindow):
         return False
 
     def open_audio_equalizer(self):
-        try:
-            import vlc
-
-            band_count = vlc.libvlc_audio_equalizer_get_band_count()
-            if band_count != AUDIO_EQUALIZER_BAND_COUNT:
-                raise RuntimeError(
-                    "This VLC version exposes an unsupported number of "
-                    f"equalizer bands ({band_count})."
-                )
-            preset_count = vlc.libvlc_audio_equalizer_get_preset_count()
-            presets = []
-            for index in range(preset_count):
-                name = vlc.libvlc_audio_equalizer_get_preset_name(index)
-                if isinstance(name, bytes):
-                    name = name.decode("utf-8", "replace")
-                if not isinstance(name, str) or not name:
-                    raise RuntimeError(
-                        f"VLC returned an invalid preset name at index {index}."
-                    )
-                presets.append((index, name))
-            frequencies = [
-                float(vlc.libvlc_audio_equalizer_get_band_frequency(index))
-                for index in range(band_count)
-            ]
-        except (
-            ImportError,
-            AttributeError,
-            OSError,
-            RuntimeError,
-            TypeError,
-            ValueError,
-        ) as error:
-            self.player_status.setText(
-                f"Couldn't open the audio equalizer: {error}"
-            )
-            QMessageBox.warning(
-                self,
-                "Audio equalizer unavailable",
-                f"Couldn't open the audio equalizer: {error}",
-            )
-            return False
-
-        dialog = QDialog(self)
-        dialog.setWindowTitle("Audio equalizer")
-        dialog.setMinimumWidth(760)
-        layout = QVBoxLayout(dialog)
-
-        enabled = QCheckBox("Enable audio equalizer")
-        enabled.setChecked(self.audio_equalizer_enabled)
-        enabled.toggled.connect(self.set_audio_equalizer_enabled)
-        layout.addWidget(enabled)
-
-        preset_row = QHBoxLayout()
-        preset_row.addWidget(QLabel("Preset"))
-        preset_combo = QComboBox()
-        preset_combo.addItem("Custom")
-        for _index, name in presets:
-            preset_combo.addItem(name)
-        stored_preset_index = next(
-            (
-                index + 1
-                for index, name in presets
-                if name == self.audio_equalizer_preset
-            ),
-            0,
-        )
-        preset_combo.setCurrentIndex(stored_preset_index)
-        preset_row.addWidget(preset_combo, 1)
-        layout.addLayout(preset_row)
-
-        preamp_row = QHBoxLayout()
-        preamp_row.addWidget(QLabel("Preamp"))
-        preamp_slider = QSlider(Qt.Orientation.Horizontal)
-        preamp_slider.setRange(-200, 200)
-        preamp_slider.setValue(round(self.audio_equalizer_preamp * 10))
-        preamp_value_label = QLabel(
-            f"{self.audio_equalizer_preamp:.1f} dB"
-        )
-        preamp_slider.valueChanged.connect(
-            lambda value:
-            self.set_audio_equalizer_preamp(value / 10)
-        )
-        preamp_slider.valueChanged.connect(
-            lambda value:
-            preamp_value_label.setText(f"{value / 10:.1f} dB")
-        )
-        preamp_slider.valueChanged.connect(
-            lambda _value: preset_combo.setCurrentIndex(0)
-        )
-        preamp_row.addWidget(preamp_slider, 1)
-        preamp_row.addWidget(preamp_value_label)
-        layout.addLayout(preamp_row)
-
-        bands_layout = QHBoxLayout()
-        band_sliders = []
-        for index, frequency in enumerate(frequencies):
-            column = QVBoxLayout()
-            value_label = QLabel(
-                f"{self.audio_equalizer_bands[index]:.1f} dB"
-            )
-            value_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            slider = QSlider(Qt.Orientation.Vertical)
-            slider.setRange(-200, 200)
-            slider.setTickPosition(QSlider.TickPosition.TicksBothSides)
-            slider.setTickInterval(100)
-            slider.setValue(round(self.audio_equalizer_bands[index] * 10))
-            slider.valueChanged.connect(
-                lambda value, band=index:
-                self.set_audio_equalizer_band(band, value / 10)
-            )
-            slider.valueChanged.connect(
-                lambda value, output=value_label:
-                output.setText(f"{value / 10:.1f} dB")
-            )
-            slider.valueChanged.connect(
-                lambda _value: preset_combo.setCurrentIndex(0)
-            )
-            label = (
-                f"{frequency / 1000:g} kHz"
-                if frequency >= 1000
-                else f"{frequency:g} Hz"
-            )
-            frequency_label = QLabel(label)
-            frequency_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            column.addWidget(value_label)
-            column.addWidget(slider, 1, Qt.AlignmentFlag.AlignHCenter)
-            column.addWidget(frequency_label)
-            bands_layout.addLayout(column, 1)
-            band_sliders.append(slider)
-        layout.addLayout(bands_layout, 1)
-
-        def change_preset(combo_index):
-            if combo_index <= 0:
-                self.audio_equalizer_preset = "Custom"
-                return
-            preset_index, preset_name = presets[combo_index - 1]
-            if not self.load_audio_equalizer_preset(
-                preset_index,
-                preset_name,
-            ):
-                return
-            preamp_slider.blockSignals(True)
-            preamp_slider.setValue(
-                round(self.audio_equalizer_preamp * 10)
-            )
-            preamp_slider.blockSignals(False)
-            preamp_value_label.setText(
-                f"{self.audio_equalizer_preamp:.1f} dB"
-            )
-            for slider, value in zip(
-                band_sliders,
-                self.audio_equalizer_bands,
-            ):
-                slider.blockSignals(True)
-                slider.setValue(round(value * 10))
-                slider.blockSignals(False)
-            for index, value in enumerate(self.audio_equalizer_bands):
-                value_label = (
-                    bands_layout.itemAt(index)
-                    .layout()
-                    .itemAt(0)
-                    .widget()
-                )
-                value_label.setText(f"{value:.1f} dB")
-
-        preset_combo.currentIndexChanged.connect(change_preset)
-        close_button = QPushButton("Close")
-        close_button.clicked.connect(dialog.accept)
-        layout.addWidget(close_button)
-        dialog.finished.connect(self.save_audio_equalizer_settings)
-        dialog.exec()
-        return True
+        message = "Audio equalizer isn't available with the native media player."
+        self.player_status.setText(message)
+        QMessageBox.warning(self, "Audio equalizer unavailable", message)
+        return False
 
     def seek_by(self, seconds):
         if self.current_video_item is None:
@@ -14954,11 +14732,11 @@ class HomeWindow(QMainWindow):
         channels = item.get("audio_channels") or item.get("channels")
         if path is not None and path.is_file():
             try:
-                audio = services.MutagenFile(path)
+                audio = services.read_media_metadata(path)
                 audio_info = getattr(audio, "info", None)
                 if channels is None:
                     channels = getattr(audio_info, "channels", None)
-            except (services.MutagenError, OSError, TypeError, ValueError):
+            except (services.MediaMetadataError, OSError, TypeError, ValueError):
                 logging.debug(
                     "Couldn't read media properties for %s",
                     path,
@@ -15147,28 +14925,17 @@ class HomeWindow(QMainWindow):
     def rotate_video(self):
         item = self.current_video_item
         if item is None or self.vlc_player is None:
-            self.player_status.setText("Load a VLC video before rotating it.")
+            self.player_status.setText("Load media before rotating it.")
             return False
         if item.get("source") == services.YOUTUBE_SOURCE:
             self.player_status.setText(
-                "Rotation is available for VLC video only."
+                "Rotation isn't available for YouTube videos."
             )
             return False
-        try:
-            width, height = self.vlc_player.video_get_size()
-            if not width or not height:
-                self.player_status.setText(
-                    "Rotation isn't available for this media."
-                )
-                return False
-            position = max(0, self.vlc_player.get_time())
-            was_playing = bool(self.vlc_player.is_playing())
-        except (AttributeError, RuntimeError, TypeError) as error:
-            self.player_status.setText(f"Couldn't rotate this video: {error}")
-            return False
-        self.video_rotation = (self.video_rotation + 90) % 360
-        self.play_video_item(dict(item), restore=(position, was_playing))
-        return True
+        self.player_status.setText(
+            "Rotation isn't available with the native media player."
+        )
+        return False
 
     def toggle_zoom_to_fill(self):
         if self.current_video_item is None:
@@ -15190,7 +14957,10 @@ class HomeWindow(QMainWindow):
         return True
 
     def apply_video_zoom(self):
-        if self.vlc_frame_renderer is None:
+        if (
+            self.current_video_item is not None
+            and self.current_video_item.get("source") == services.YOUTUBE_SOURCE
+        ):
             return
         self.player_surface.set_zoom_to_fill(self.zoom_to_fill)
 
@@ -15236,22 +15006,9 @@ class HomeWindow(QMainWindow):
     def set_video_enhancements_enabled(self, enabled):
         self.video_enhancements_enabled = bool(enabled)
         if self.video_enhancements_enabled:
-            self.apply_video_enhancements()
-        elif self.vlc_player is not None:
-            try:
-                import vlc
-
-                result = self.vlc_player.video_set_adjust_int(
-                    vlc.VideoAdjustOption.Enable, 0
-                )
-                if result != 0:
-                    self.player_status.setText(
-                        "This media doesn't support video adjustments."
-                    )
-            except (ImportError, AttributeError, RuntimeError) as error:
-                self.player_status.setText(
-                    f"Couldn't disable video enhancements: {error}"
-                )
+            self.player_status.setText(
+                "Video enhancements aren't available with the native media player."
+            )
 
     def set_video_enhancement_value(self, name, value, value_label=None):
         if name not in self.video_enhancement_values:
@@ -15264,49 +15021,9 @@ class HomeWindow(QMainWindow):
         return True
 
     def apply_video_enhancements(self):
-        if not self.vlc_player:
-            return
-        if (
-            self.current_video_item is not None
-            and self.current_video_item.get("source") == services.YOUTUBE_SOURCE
-        ):
-            self.player_status.setText(
-                "Video enhancements are available for VLC media only."
-            )
-            return
-        try:
-            import vlc
-
-            width, height = self.vlc_player.video_get_size()
-            if not width or not height:
-                return
-            result = self.vlc_player.video_set_adjust_int(
-                vlc.VideoAdjustOption.Enable, 1
-            )
-            if result != 0:
-                self.player_status.setText(
-                    "This media doesn't support video adjustments."
-                )
-                return
-            options = {
-                "brightness": vlc.VideoAdjustOption.Brightness,
-                "contrast": vlc.VideoAdjustOption.Contrast,
-                "saturation": vlc.VideoAdjustOption.Saturation,
-                "hue": vlc.VideoAdjustOption.Hue,
-            }
-            for name, option in options.items():
-                result = self.vlc_player.video_set_adjust_float(
-                    option, self.video_enhancement_values[name]
-                )
-                if result != 0:
-                    self.player_status.setText(
-                        "This media doesn't support video adjustments."
-                    )
-                    return
-        except (ImportError, AttributeError, RuntimeError) as error:
-            self.player_status.setText(
-                f"Couldn't apply video enhancements: {error}"
-            )
+        self.player_status.setText(
+            "Video enhancements aren't available with the native media player."
+        )
 
     def restore_player_position(self, request_id, position, was_playing):
         if request_id != self.playback_request_id or self.vlc_player is None:
@@ -15615,11 +15332,13 @@ class HomeWindow(QMainWindow):
                 seek_result = self.vlc_player.set_time(int(seconds * 1000))
                 if seek_result == -1:
                     self.show_playback_error(
-                        "VLC couldn't seek to the selected position."
+                        "The native media player couldn't seek to the selected position."
                     )
                     return False
                 if self.vlc_player.play() == -1:
-                    self.show_playback_error("VLC couldn't restart this media.")
+                    self.show_playback_error(
+                        "The native media player couldn't restart this media."
+                    )
                     return False
             except (AttributeError, RuntimeError) as error:
                 self.show_playback_error(
@@ -15698,12 +15417,10 @@ class HomeWindow(QMainWindow):
         if self.vlc_player is None:
             return
         try:
-            import vlc
-
             state = self.vlc_player.get_state()
             current_ms = self.vlc_player.get_time()
             duration_ms = self.vlc_player.get_length()
-        except (ImportError, AttributeError, OSError, RuntimeError) as error:
+        except (AttributeError, OSError, RuntimeError) as error:
             self.playback_timer.stop()
             self.show_playback_error(f"Playback status unavailable: {error}")
             return
@@ -15719,11 +15436,11 @@ class HomeWindow(QMainWindow):
             self.seek_slider.blockSignals(blocked)
             self.seek_slider.setEnabled(True)
             self.update_player_time(current, duration)
-        if state == vlc.State.Error:
+        if state == "error":
             self.playback_timer.stop()
-            self.show_playback_error("VLC couldn't play this media.")
+            self.show_playback_error("The native media player couldn't play this media.")
             self.play_button.setEnabled(False)
-        elif state == vlc.State.Ended:
+        elif state == "ended":
             if not self.playback_end_handled:
                 self.playback_end_handled = True
                 if self.play_next_queue_item():
@@ -15793,7 +15510,7 @@ class HomeWindow(QMainWindow):
                 equalizer.release()
             except (AttributeError, RuntimeError):
                 logging.warning(
-                    "Couldn't release the VLC equalizer.",
+                    "Couldn't release the audio equalizer.",
                     exc_info=True,
                 )
         super().closeEvent(event)

@@ -1,0 +1,36 @@
+Qt for Python / Qt Multimedia runtime notices
+
+The proprietary distribution uses PySide6/Qt for Python under the LGPLv3
+licensing option. The Qt 6.12.1 PySide6_Addons and PySide6_Essentials
+distributions also offer GPL and commercial licensing alternatives; those
+alternatives are not selected for this distribution. See:
+https://doc.qt.io/qt-6/licensing.html
+
+The Qt Multimedia module is distributed under LGPLv3 or GPLv2, with a
+commercial licensing option. This application uses the LGPLv3 option and
+distributes Qt shared libraries as replaceable DLLs. See:
+https://doc.qt.io/qt-6/qtmultimedia-index.html
+
+Qt Multimedia 6.12.1 uses FFmpeg 9.0.2. The Qt FFmpeg backend uses dynamic
+linking, and the Qt-provided FFmpeg binaries omit GPL and LGPLv3-only optional
+components. FFmpeg and the included third-party components use LGPLv2.1-or-
+later, BSD-3-Clause, BSD-2-Clause, BSD Source Code Attribution, ISC, MIT,
+MPL-2.0, Boost Software License 1.0, IJG, zlib, and Unlicense/MIT-0 terms.
+The FFmpeg copyright notice is:
+
+Copyright (c) 2000-2023 the FFmpeg developers
+
+Qt Multimedia additionally includes DR Libs 0.14.6 (Unlicense or MIT-0),
+Signalsmith Stretch 1.1.0 (MIT), and Two-Level Segregated Fit v3.1
+(BSD-3-Clause). Refer to Qt's version-specific attributions for source links,
+copyright notices, and the complete third-party terms:
+https://doc.qt.io/qt-6/qtmultimedia-index.html#licenses-and-attributions
+https://doc.qt.io/qt-6/qtmultimedia-attribution-ffmpeg.html
+https://doc.qt.io/qt-6/qtmultimedia-attribution-dr-libs.html
+https://doc.qt.io/qt-6/qtmultimedia-attribution-signalsmith-stretch.html
+https://doc.qt.io/qt-6/qtmultimedia-attribution-tlsf.html
+
+This notice summarizes the upstream attributions. It is not a substitute for
+the applicable full license texts, copyright notices, corresponding sources,
+or source build instructions. Those exact package materials must be confirmed
+before distribution.

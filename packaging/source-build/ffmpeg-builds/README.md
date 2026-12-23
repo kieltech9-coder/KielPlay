@@ -62,14 +62,14 @@ Available variants:
 * `lgpl-shared` Same again, but with the lgpl set of dependencies.
 * `nonfree-shared` Same again, but with the nonfree set of dependencies.
 
-KielPlay's source workflow uses the local `win64-gpl2-shared` variant. It
-enables GPL code without `--enable-version3`, disables GMP (which FFmpeg
-configure identifies as version-3-only), and packages `COPYING.GPLv2`.
-This is a candidate GPLv2-compatible configuration; the configure/build
-output and linked dependency closure must still be reviewed before release.
-The source workflow records per-output GNU ld maps and a hash index associating
-each map with its packaged binary. These records are evidence for review, not
-by themselves a complete license determination.
+KielPlay's proposed source workflow uses the local `win64-lgpl-shared`
+variant. It is intended to omit GPL-only and nonfree dependencies and to
+produce dynamically linked FFmpeg libraries. The workflow checks the actual
+build configuration for GPL/nonfree flags and requires the LGPL license text
+and shared libraries. No output from the updated workflow has yet been
+obtained, so the exact binaries, configuration, source materials, and linked
+dependency closure remain release blockers. Build records and linker maps are
+evidence for review, not by themselves a complete license determination.
 
 All of those can be optionally combined with any combination of addins:
 * `4.4`/`5.0`/`5.1`/`6.0`/`6.1`/`7.0`/`7.1` to build from the respective release branch instead of master.

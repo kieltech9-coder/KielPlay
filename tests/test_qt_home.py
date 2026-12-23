@@ -71,7 +71,7 @@ from kielplay_qt import (
     VideoLibraryList,
     VideoMetadataWorker,
     VideoGridView,
-    VlcPlaybackWorker,
+    MediaPlaybackResolver,
     build_download_format_choices,
     create_app_window_icon,
     create_home_icon,
@@ -82,7 +82,6 @@ from kielplay_qt import (
     create_playlist_entry_icon,
     create_round_app_icon,
     create_volume_icon,
-    configure_vlc_runtime,
     download_runtime_options,
     find_usable_ffmpeg,
     is_youtube_download_info,
@@ -909,7 +908,29 @@ class VideoGridScrollTests(unittest.TestCase):
         self.assertGreater(scrollbar.maximum(), scroll_position)
 
 
-class VlcPlaybackWorkerTests(unittest.TestCase):
+class MediaPlaybackResolverTests(unittest.TestCase):
+    def test_tinytag_metadata_preserves_release_year(self):
+        tags = SimpleNamespace(
+            title="Track",
+            artist="Artist",
+            album="Album",
+            genre="Jazz",
+            year=2024,
+            duration=83.5,
+            channels=2,
+            images=SimpleNamespace(
+                front_cover=None,
+                back_cover=None,
+                media=None,
+                other=None,
+                any=None,
+            ),
+        )
+
+        metadata = services.TinyTagMetadata(tags)
+
+        self.assertEqual(metadata.tags["year"], 2024)
+
     def test_frozen_app_base_dir_uses_executable_folder(self):
         executable = Path(tempfile.gettempdir()) / "KielPlay.exe"
         with patch.object(services.sys, "frozen", True, create=True), patch.object(
@@ -919,66 +940,6 @@ class VlcPlaybackWorkerTests(unittest.TestCase):
                 services.application_base_dir(),
                 executable.parent.resolve(),
             )
-
-    def test_vlc_runtime_prefers_packaged_runtime(self):
-        with tempfile.TemporaryDirectory() as folder:
-            app_folder = Path(folder)
-            vlc_folder = app_folder / "vlc"
-            plugins_folder = vlc_folder / "plugins"
-            plugins_folder.mkdir(parents=True)
-            (vlc_folder / "libvlc.dll").touch()
-
-            with patch.object(services, "BASE_DIR", app_folder), patch.dict(
-                os.environ, {}, clear=True
-            ):
-                runtime = configure_vlc_runtime()
-
-                self.assertEqual(runtime, vlc_folder)
-                self.assertEqual(
-                    os.environ["PYTHON_VLC_LIB_PATH"],
-                    str(vlc_folder / "libvlc.dll"),
-                )
-                self.assertEqual(
-                    os.environ["PYTHON_VLC_MODULE_PATH"],
-                    str(vlc_folder),
-                )
-                self.assertEqual(
-                    os.environ["VLC_PLUGIN_PATH"],
-                    str(plugins_folder),
-                )
-
-    def test_worker_prepares_stream_without_starting_video_off_ui_thread(self):
-        instance = Mock()
-        player = Mock()
-        media = Mock()
-        instance.media_player_new.return_value = player
-        instance.media_new.return_value = media
-        fake_vlc = ModuleType("vlc")
-        fake_vlc.Instance = Mock(return_value=instance)
-        worker = VlcPlaybackWorker(
-            4,
-            {"source": "NASA", "stream_url": "https://example.test/video.mp4"},
-        )
-        ready = []
-        errors = []
-        worker.signals.ready.connect(lambda *args: ready.append(args))
-        worker.signals.failed.connect(lambda *args: errors.append(args))
-
-        with patch.dict(sys.modules, {"vlc": fake_vlc}), patch.dict(
-            os.environ, {"VLC_PLUGIN_PATH": "test-plugins"}
-        ):
-            worker.run()
-
-        self.assertEqual(errors, [])
-        self.assertEqual(len(ready), 1)
-        fake_vlc.Instance.assert_called_once_with("--no-osd")
-        self.assertEqual(ready[0][0], 4)
-        instance.media_new.assert_called_once_with(
-            "https://example.test/video.mp4"
-        )
-        player.set_media.assert_called_once_with(media)
-        player.set_hwnd.assert_not_called()
-        player.play.assert_not_called()
 
     def test_archive_resolver_is_reusable_without_player_ui(self):
         response = MagicMock()
@@ -1018,7 +979,7 @@ class VlcPlaybackWorkerTests(unittest.TestCase):
             path = Path(folder) / "offline clip.mp4"
             path.write_bytes(b"video")
 
-            media_url = VlcPlaybackWorker.resolve_stream_url({
+            media_url = MediaPlaybackResolver.resolve_stream_url({
                 "local_path": str(path),
                 "source": "Downloaded",
             })
@@ -1049,7 +1010,7 @@ class DurationMetadataTests(unittest.TestCase):
                 ),
             ) as run_tool, patch.object(
                 services,
-                "MutagenFile",
+                "read_media_metadata",
                 return_value=metadata,
             ):
                 duration = services.MediaServices.read_video_duration_with_ffprobe(
@@ -2725,106 +2686,12 @@ class PlayerLoadingPresentationTests(unittest.TestCase):
                 "from the app."
             )
 
-    def test_audio_equalizer_applies_preamp_bands_and_can_be_disabled(self):
-        class FakeEqualizer:
-            def __init__(self):
-                self.preamp = None
-                self.bands = {}
-                self.released = False
-
-            def set_preamp(self, value):
-                self.preamp = value
-                return 0
-
-            def set_amp_at_index(self, value, index):
-                self.bands[index] = value
-                return 0
-
-            def release(self):
-                self.released = True
-
-        fake_vlc = ModuleType("vlc")
-        fake_vlc.AudioEqualizer = FakeEqualizer
+    def test_native_player_reports_unavailable_equalizer(self):
         with patch.object(HomeWindow, "start_feed", lambda _window: None):
             window = HomeWindow()
         self.addCleanup(window.close)
-        player = Mock()
-        player.set_equalizer.return_value = 0
-        window.vlc_player = player
-        window.audio_equalizer_enabled = True
-        window.audio_equalizer_preamp = 3.5
-        window.audio_equalizer_bands[2] = -4.5
-
-        with patch.dict(sys.modules, {"vlc": fake_vlc}):
-            self.assertTrue(window.apply_audio_equalizer())
-            equalizer = window.audio_equalizer_handle
-            self.assertEqual(equalizer.preamp, 3.5)
-            self.assertEqual(equalizer.bands[2], -4.5)
-            self.assertIs(player.set_equalizer.call_args.args[0], equalizer)
-
-            self.assertTrue(window.set_audio_equalizer_enabled(False))
-
-        self.assertEqual(player.set_equalizer.call_args.args, (None,))
-        self.assertTrue(equalizer.released)
-        self.assertIsNone(window.audio_equalizer_handle)
-
-    def test_audio_equalizer_dialog_loads_presets_and_updates_band_sliders(self):
-        class FakePreset:
-            def __init__(self, preset_index):
-                self.preset_index = preset_index
-
-            def get_preamp(self):
-                return 6.0
-
-            def get_amp_at_index(self, index):
-                return float(index - 4)
-
-            def release(self):
-                pass
-
-        fake_vlc = ModuleType("vlc")
-        fake_vlc.libvlc_audio_equalizer_get_band_count = lambda: 10
-        fake_vlc.libvlc_audio_equalizer_get_preset_count = lambda: 2
-        fake_vlc.libvlc_audio_equalizer_get_preset_name = (
-            lambda index: (b"Flat", b"Pop")[index]
-        )
-        fake_vlc.libvlc_audio_equalizer_get_band_frequency = (
-            lambda index: 31.25 * (2 ** index)
-        )
-        fake_vlc.libvlc_audio_equalizer_new_from_preset = FakePreset
-        with patch.object(HomeWindow, "start_feed", lambda _window: None):
-            window = HomeWindow()
-        self.addCleanup(window.close)
-        dialogs = []
-        with (
-            patch.dict(sys.modules, {"vlc": fake_vlc}),
-            patch.object(
-                QDialog,
-                "exec",
-                lambda dialog: dialogs.append(dialog) or 0,
-            ),
-        ):
-            self.assertTrue(window.open_audio_equalizer())
-            dialog = dialogs[0]
-            self.assertEqual(len(dialog.findChildren(QSlider)), 11)
-            preset_combo = dialog.findChild(QComboBox)
-            self.assertIsNotNone(preset_combo)
-            preset_combo.setCurrentIndex(2)
-            self.assertEqual(window.audio_equalizer_preset, "Pop")
-            self.assertEqual(window.audio_equalizer_preamp, 6.0)
-            self.assertEqual(window.audio_equalizer_bands[3], -1.0)
-
-            band_slider = dialog.findChildren(QSlider)[4]
-            band_slider.setValue(25)
-            self.assertEqual(window.audio_equalizer_bands[3], 2.5)
-            self.assertEqual(window.audio_equalizer_preset, "Custom")
-            with patch.object(
-                window,
-                "persist_settings",
-                return_value=True,
-            ) as persist_settings:
-                dialog.accept()
-            persist_settings.assert_called_once_with()
+        self.assertFalse(window.apply_audio_equalizer())
+        self.assertIn("isn't available", window.player_status.text())
 
     def test_music_without_album_art_uses_music_note_icon(self):
         with patch.object(HomeWindow, "start_feed", lambda _window: None):
@@ -2851,7 +2718,7 @@ class PlayerLoadingPresentationTests(unittest.TestCase):
         active_page_name = window.current_page_name
         window.thread_pool.start = lambda _worker: None
 
-        with patch("kielplay_qt.VlcPlaybackWorker"):
+        with patch("kielplay_qt.MediaPlaybackResolver"):
             window.play_video_item({
                 "id": "test-item",
                 "source": "NASA",
@@ -3070,25 +2937,19 @@ class PlayerLoadingPresentationTests(unittest.TestCase):
         self.assertEqual(events[0], ("volume", 42))
         self.assertEqual(events[1], ("mute", False))
 
-    def test_rotate_and_zoom_controls_preserve_player_state(self):
+    def test_native_player_reports_rotation_unavailable_and_keeps_zoom(self):
         with patch.object(HomeWindow, "start_feed", lambda _window: None):
             window = HomeWindow()
         self.addCleanup(window.close)
         player = Mock()
-        player.video_get_size.return_value = (640, 480)
-        player.get_time.return_value = 5_000
-        player.is_playing.return_value = True
         window.current_video_item = {"title": "Local video"}
         window.vlc_player = player
-        window.vlc_frame_renderer = Mock()
 
         with patch.object(window, "play_video_item") as play_video_item:
-            self.assertTrue(window.rotate_video())
-        self.assertEqual(window.video_rotation, 90)
-        play_video_item.assert_called_once_with(
-            {"title": "Local video"},
-            restore=(5_000, True),
-        )
+            self.assertFalse(window.rotate_video())
+        self.assertEqual(window.video_rotation, 0)
+        self.assertIn("isn't available", window.player_status.text())
+        play_video_item.assert_not_called()
 
         self.assertTrue(window.toggle_zoom_to_fill())
         self.assertTrue(window.zoom_to_fill)
@@ -6280,7 +6141,7 @@ class MusicLibraryPageTests(unittest.TestCase):
                     info=Mock(length=95),
                 )
 
-            with patch.object(services, "MutagenFile", side_effect=read_audio):
+            with patch.object(services, "read_media_metadata", side_effect=read_audio):
                 window.show_music_library()
 
             self.assertEqual(len(window.music_list_items), 3)
@@ -6333,7 +6194,7 @@ class MusicLibraryPageTests(unittest.TestCase):
 
             with patch.object(
                 services,
-                "MutagenFile",
+                "read_media_metadata",
                 side_effect=read_audio,
             ):
                 first_window.show_music_library()
@@ -6360,7 +6221,7 @@ class MusicLibraryPageTests(unittest.TestCase):
 
             with patch.object(
                 services,
-                "MutagenFile",
+                "read_media_metadata",
                 side_effect=read_new_audio,
             ):
                 second_window.show_music_library()
@@ -6387,7 +6248,7 @@ class MusicLibraryPageTests(unittest.TestCase):
 
             with patch.object(
                 services,
-                "MutagenFile",
+                "read_media_metadata",
                 return_value=Mock(
                     tags={
                         "title": ["Favorite song"],
@@ -6646,7 +6507,7 @@ class MusicLibraryPageTests(unittest.TestCase):
                 return_value=None,
             ), patch.object(
                 services,
-                "MutagenFile",
+                "read_media_metadata",
                 return_value=Mock(
                     tags={
                         "title": ["Track"],

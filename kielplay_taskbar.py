@@ -1,5 +1,5 @@
-# Copyright (C) 2026 KielTech
-# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (c) 2026 Onyekwere Ezekiel
+# Proprietary software
 
 import ctypes
 import sys

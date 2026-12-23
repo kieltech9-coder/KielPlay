@@ -7,14 +7,6 @@ import zipfile
 from pathlib import Path
 
 
-VLC_REMOVED_FILES = {
-    "plugins.dat",
-    "vlc-cache-gen.exe",
-    "uninstall.log",
-    "uninstall.exe",
-}
-
-
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as source:
@@ -35,35 +27,22 @@ def runtime_files(root: Path):
     return sorted(path for path in root.rglob("*") if path.is_file())
 
 
-def verify_vlc(archive: zipfile.ZipFile, runtime: Path) -> int:
-    expected = {
-        path.relative_to(runtime).as_posix(): path
-        for path in runtime_files(runtime)
-        if path.name.lower() not in VLC_REMOVED_FILES
-    }
-    packaged = {}
-    for name in archive.namelist():
-        if not name.startswith("vlc/") or name.endswith("/"):
-            continue
-        decoded_path = unquote(name[len("vlc/") :])
-        if decoded_path in packaged:
-            raise RuntimeError(
-                f"Multiple VLC MSIX entries decode to the same path: {decoded_path}"
-            )
-        packaged[decoded_path] = name
-    if set(expected) != set(packaged):
-        missing = sorted(set(expected) - set(packaged))
-        unexpected = sorted(set(packaged) - set(expected))
+def reject_vlc_runtime(archive: zipfile.ZipFile) -> None:
+    forbidden = []
+    for member in archive.namelist():
+        parts = [part.lower() for part in member.split("/") if part]
+        filename = parts[-1] if parts else ""
+        if (
+            any(part == "vlc" or part.startswith("vlc-") for part in parts)
+            or filename.startswith(("libvlc", "vlc-cache"))
+            or filename.startswith(("python_vlc-", "python-vlc-"))
+        ):
+            forbidden.append(member)
+    if forbidden:
         raise RuntimeError(
-            "VLC MSIX file set differs from the built runtime. "
-            f"Missing: {missing[:10]}; unexpected: {unexpected[:10]}."
+            "The proprietary MSIX must not contain VLC runtime or obsolete "
+            f"VLC paths: {forbidden[:10]}."
         )
-
-    for relative, source in expected.items():
-        member = packaged[relative]
-        if sha256_file(source) != sha256_zip_member(archive, member):
-            raise RuntimeError(f"VLC file hash mismatch in MSIX: vlc/{relative}")
-    return len(expected)
 
 
 def verify_ffmpeg(archive: zipfile.ZipFile, bin_dir: Path) -> int:
@@ -148,34 +127,23 @@ def main() -> None:
     parser.add_argument("--ffmpeg-bin", type=Path, required=True)
     parser.add_argument("--ffmpeg-license", type=Path, required=True)
     parser.add_argument("--ffmpeg-notices", type=Path, required=True)
-    parser.add_argument("--vlc-runtime", type=Path, required=True)
-    parser.add_argument("--vlc-notices", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ffmpeg-run-id", required=True)
-    parser.add_argument("--vlc-run-id", required=True)
     args = parser.parse_args()
 
     msix = args.msix.resolve(strict=True)
     ffmpeg_bin = args.ffmpeg_bin.resolve(strict=True)
     ffmpeg_license = args.ffmpeg_license.resolve(strict=True)
     ffmpeg_notices = args.ffmpeg_notices.resolve(strict=True)
-    vlc_runtime = args.vlc_runtime.resolve(strict=True)
-    vlc_notices = args.vlc_notices.resolve(strict=True)
     with zipfile.ZipFile(msix) as archive:
+        reject_vlc_runtime(archive)
         ffmpeg_count = verify_ffmpeg(archive, ffmpeg_bin)
         verify_ffmpeg_license(archive, ffmpeg_license)
-        vlc_count = verify_vlc(archive, vlc_runtime)
         ffmpeg_notice_count = verify_notice_candidates(
             archive,
             ffmpeg_notices,
             "licenses/FFmpeg-Source-Candidates/",
             "FFmpeg",
-        )
-        vlc_notice_count = verify_notice_candidates(
-            archive,
-            vlc_notices,
-            "licenses/VLC-Source-Candidates/",
-            "VLC",
         )
 
     msix_hash = sha256_file(msix)
@@ -212,24 +180,17 @@ def main() -> None:
         f"FFmpeg runtime files hash-verified: {ffmpeg_count}\n"
         "FFmpeg license file hash-verified: 1\n"
         f"FFmpeg notice-candidate files hash-verified: {ffmpeg_notice_count}\n"
-        f"VLC source workflow run: {args.vlc_run_id}\n"
-        f"VLC runtime files hash-verified: {vlc_count}\n"
-    )
-    report += (
-        f"VLC notice-candidate files hash-verified: {vlc_notice_count}\n"
-        "VLC runtime file set: exact match, except packaging-generated files "
-        "explicitly removed by build_msix.ps1\n"
+        "VLC runtime and notice-candidate files: not included\n"
         f"MSIX package file inventory: {inventory_path.name}\n"
         f"MSIX component/version inventory: {component_path.name}\n"
         f"MSIX package files inventoried: {msix_inventory['package_file_count']}\n"
     )
     args.output.write_text(report, encoding="utf-8")
     print(
-        f"Verified {ffmpeg_count} FFmpeg files and {vlc_count} VLC files "
-        f"against {msix.name} (SHA-256 {msix_hash})."
-        + f" Also verified the FFmpeg license plus {ffmpeg_notice_count} "
-        f"FFmpeg and "
-        f"{vlc_notice_count} VLC notice-candidate files."
+        f"Verified {ffmpeg_count} FFmpeg files "
+        f"against {msix.name} (SHA-256 {msix_hash}). "
+        f"Also verified the FFmpeg license plus {ffmpeg_notice_count} "
+        "FFmpeg notice-candidate files."
     )
 
 

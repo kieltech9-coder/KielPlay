@@ -1,6 +1,6 @@
-PySide6>=6.8,<7
+PySide6-Addons>=6.8,<7
+PySide6-Essentials>=6.8,<7
 yt-dlp[default]>=2025.1
 Pillow>=10.0
 requests>=2.32
-python-vlc>=3.0
-mutagen>=1.47
+tinytag>=2.3,<3

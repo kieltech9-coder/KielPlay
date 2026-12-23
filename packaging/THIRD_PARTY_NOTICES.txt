@@ -1,7 +1,7 @@
 KielPlay third-party software notices
 
-KielPlay is licensed under the GNU General Public License, version 2 or (at
-your option) any later version. The complete license is provided in LICENSE.
+Copyright (c) 2026 Onyekwere Ezekiel. All Rights Reserved.
+KielPlay is private, proprietary commercial software.
 
 KielPlay includes third-party software. Each component remains subject to its
 own license terms. License files and copyright notices supplied with
@@ -9,16 +9,13 @@ components are organized under the licenses directory.
 
 Application and media components
 
-* FFmpeg: GNU GPL version 3 or later. See licenses\FFmpeg\LICENSE.txt.
-* VLC 3.0.17.4: GNU GPL version 2. See licenses\VLC\COPYING.txt.
-  The VLC source distribution also provides the GNU LGPL version 2.1 text
-  at licenses\VLC\COPYING.LIB.
-* Mutagen 1.48.1: GNU GPL version 2 or later. See
-  licenses\Python\mutagen-1.48.1\COPYING.
+* FFmpeg: LGPL build. Verify the exact LGPL license and notice files for the
+  final binary under licenses\FFmpeg.
+* VLC/python-vlc: removed from the proprietary distribution.
+* tinytag 2.3.4: MIT license. The component license notice is included in
+  licenses\Python\ when copied by the final packaging process.
 * PySide6 and Shiboken: Qt for Python components. See their component
   license and notice files under licenses\Python.
-* python-vlc: GNU LGPL version 2.1 or later. See
-  licenses\Python\python-vlc-3.0.21203\COPYING.
 
 Other bundled components
 

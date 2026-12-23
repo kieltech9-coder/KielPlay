@@ -1,8 +1,5 @@
-PySide6==6.12.1
 PySide6_Addons==6.12.1
 PySide6_Essentials==6.12.1
-PySide6_Pdf==6.12.1.140
-PySide6_WebEngine==6.12.1.140
 Pillow==12.3.0
 requests==2.34.2
 certifi==2026.6.17
@@ -14,6 +11,5 @@ brotli==1.2.0
 pycryptodomex==3.23.0
 websockets==16.0
 yt-dlp-ejs==0.8.0
-python-vlc==3.0.21203
-mutagen==1.48.1
+tinytag==2.3.4
 shiboken6==6.12.1

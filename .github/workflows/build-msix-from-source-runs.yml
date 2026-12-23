@@ -8,12 +8,6 @@ on:
         required: true
         type: string
         default: "50206229654"
-      vlc_run_id:
-        description: Successful VLC source workflow run ID
-        required: true
-        type: string
-        default: "50405661396"
-
 permissions:
   actions: read
   contents: read
@@ -30,10 +24,6 @@ jobs:
               {
                 id: Number(context.payload.inputs.ffmpeg_run_id),
                 path: ".github/workflows/build-ffmpeg-source.yml",
-              },
-              {
-                id: Number(context.payload.inputs.vlc_run_id),
-                path: ".github/workflows/build-vlc-source.yml",
               },
             ];
             for (const item of expected) {
@@ -102,51 +92,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  prepare-vlc:
-    needs: verify-source-runs
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Check out KielPlay
-        uses: actions/checkout@v4
-
-      - name: Download VLC source-build artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: vlc-source-build-${{ inputs.vlc_run_id }}
-          path: ${{ runner.temp }}/vlc-source-artifact
-          run-id: ${{ inputs.vlc_run_id }}
-          github-token: ${{ github.token }}
-
-      - name: Verify and stage VLC runtime
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          python3 packaging/prepare_media_artifact.py \
-            --component vlc \
-            --artifact-root "$RUNNER_TEMP/vlc-source-artifact" \
-            --output-dir "$RUNNER_TEMP/vlc-runtime" \
-            --notices-output-dir "$RUNNER_TEMP/vlc-notices"
-
-      - name: Upload staged VLC runtime
-        uses: actions/upload-artifact@v4
-        with:
-          name: msix-input-vlc-${{ github.run_id }}
-          path: ${{ runner.temp }}/vlc-runtime/**
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Upload VLC notice candidates
-        uses: actions/upload-artifact@v4
-        with:
-          name: msix-input-vlc-notices-${{ github.run_id }}
-          path: ${{ runner.temp }}/vlc-notices/**
-          if-no-files-found: error
-          retention-days: 7
-
   build-validation-msix:
     needs:
       - prepare-ffmpeg
-      - prepare-vlc
     runs-on: windows-latest
     steps:
       - name: Check out KielPlay
@@ -175,43 +123,26 @@ jobs:
           name: msix-input-ffmpeg-${{ github.run_id }}
           path: ${{ runner.temp }}\ffmpeg-runtime
 
-      - name: Download staged VLC runtime
-        uses: actions/download-artifact@v4
-        with:
-          name: msix-input-vlc-${{ github.run_id }}
-          path: ${{ runner.temp }}\vlc-runtime
-
       - name: Download FFmpeg notice candidates
         uses: actions/download-artifact@v4
         with:
           name: msix-input-ffmpeg-notices-${{ github.run_id }}
           path: ${{ runner.temp }}\ffmpeg-notices
 
-      - name: Download VLC notice candidates
-        uses: actions/download-artifact@v4
-        with:
-          name: msix-input-vlc-notices-${{ github.run_id }}
-          path: ${{ runner.temp }}\vlc-notices
-
       - name: Build unsigned validation MSIX
         shell: pwsh
         env:
           FFMPEG_RUN_ID: ${{ inputs.ffmpeg_run_id }}
-          VLC_RUN_ID: ${{ inputs.vlc_run_id }}
           KIELPLAY_SOURCE_COMMIT: ${{ github.sha }}
         run: |
           $ErrorActionPreference = "Stop"
           $ffmpegBin = Join-Path $env:RUNNER_TEMP "ffmpeg-runtime\bin"
           $ffmpegNotices = Join-Path $env:RUNNER_TEMP "ffmpeg-notices"
-          $vlcRuntime = Join-Path $env:RUNNER_TEMP "vlc-runtime"
-          $vlcNotices = Join-Path $env:RUNNER_TEMP "vlc-notices"
           $node = (Get-Command node.exe -ErrorAction Stop).Source
           $output = Join-Path $env:GITHUB_WORKSPACE "artifacts\msix-validation"
           & .\packaging\build_msix.ps1 `
-            -VlcRuntimeDirectory $vlcRuntime `
             -FfmpegBinDirectory $ffmpegBin `
             -FfmpegSourceNoticesDirectory $ffmpegNotices `
-            -VlcSourceNoticesDirectory $vlcNotices `
             -NodeExecutablePath $node `
             -OutputDirectory $output
           if ($LASTEXITCODE -ne 0) {
@@ -222,7 +153,6 @@ jobs:
         shell: pwsh
         env:
           FFMPEG_RUN_ID: ${{ inputs.ffmpeg_run_id }}
-          VLC_RUN_ID: ${{ inputs.vlc_run_id }}
         run: |
           $ErrorActionPreference = "Stop"
           $msix = Join-Path $env:GITHUB_WORKSPACE `
@@ -232,12 +162,9 @@ jobs:
             --ffmpeg-bin (Join-Path $env:RUNNER_TEMP "ffmpeg-runtime\bin") `
             --ffmpeg-license (Join-Path $env:RUNNER_TEMP "ffmpeg-runtime\LICENSE.txt") `
             --ffmpeg-notices (Join-Path $env:RUNNER_TEMP "ffmpeg-notices") `
-            --vlc-runtime (Join-Path $env:RUNNER_TEMP "vlc-runtime") `
-            --vlc-notices (Join-Path $env:RUNNER_TEMP "vlc-notices") `
             --output (Join-Path $env:GITHUB_WORKSPACE `
               "artifacts\msix-validation\MSIX-RUNTIME-VERIFICATION.txt") `
-            --ffmpeg-run-id $env:FFMPEG_RUN_ID `
-            --vlc-run-id $env:VLC_RUN_ID
+            --ffmpeg-run-id $env:FFMPEG_RUN_ID
           if ($LASTEXITCODE -ne 0) {
             throw "Exact runtime verification against the MSIX failed."
           }
@@ -247,7 +174,7 @@ jobs:
         run: |
           @"
           This unsigned MSIX is a validation candidate only, not a Store submission.
-          The included FFmpeg and VLC notices are overinclusive candidate sets,
+          The included FFmpeg notices are overinclusive candidate sets,
           and the dependency and applicable-notice review is incomplete.
           Do not distribute this package until the notices and corresponding-source
           offer are finalized and verified for this exact MSIX.

@@ -33,14 +33,17 @@ jobs:
           export FFMPEG_REPO=https://github.com/FFmpeg/FFmpeg.git
           export GIT_BRANCH=master
           export FFBUILD_LINK_MAPS=1
-          ./makeimage.sh win64 gpl2-shared
-          ./build.sh win64 gpl2-shared
+          ./makeimage.sh win64 lgpl-shared
+          ./build.sh win64 lgpl-shared
           test -s "$output/bin/ffmpeg.exe"
           test -s "$output/bin/ffprobe.exe"
           test -s "$output/build-materials/ffmpeg-source.tar.gz"
           test -s "$output/build-materials/crosstool-ng-source.tar.gz"
           test -s "$output/build-materials/crosstool-ng-inputs.tar.gz"
           test -s "$output/LICENSE.txt"
+          python3 "$GITHUB_WORKSPACE/packaging/verify_proprietary_build.py" \
+            --ffmpeg-bin "$output/bin" \
+            --ffmpeg-license "$output/LICENSE.txt"
           (
             cd "$output"
             find . -type f ! -name SHA256SUMS -print0 |

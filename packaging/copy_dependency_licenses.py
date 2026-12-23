@@ -6,12 +6,6 @@ from pathlib import Path
 
 
 PACKAGES = (
-    "PySide6",
-    "PySide6_Addons",
-    "PySide6_Essentials",
-    "PySide6_Pdf",
-    "PySide6_WebEngine",
-    "shiboken6",
     "Pillow",
     "requests",
     "certifi",
@@ -23,8 +17,7 @@ PACKAGES = (
     "brotli",
     "pycryptodomex",
     "websockets",
-    "python-vlc",
-    "mutagen",
+    "tinytag",
     "PyInstaller",
 )
 LICENSE_FILE_MARKERS = ("license", "copying", "notice")

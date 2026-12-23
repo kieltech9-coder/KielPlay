@@ -1,5 +1,5 @@
-# Copyright (C) 2026 KielTech
-# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (c) 2026 Onyekwere Ezekiel
+# Proprietary software
 
 import base64
 import ctypes
@@ -15,14 +15,49 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote, urljoin, urlparse
+from types import SimpleNamespace
 
-from mutagen import File as MutagenFile
-from mutagen import MutagenError
-from mutagen.flac import Picture as FlacPicture
+from tinytag import TinyTag, TinyTagException
 import requests
 
 
 APP_NAME = "KielPlay"
+
+
+class TinyTagMetadata:
+    def __init__(self, tags):
+        self.tags = {
+            field: getattr(tags, field)
+            for field in ("title", "artist", "album", "genre", "year")
+            if getattr(tags, field, None)
+        }
+        self.info = SimpleNamespace(
+            length=tags.duration,
+            channels=tags.channels,
+        )
+        self.pictures = []
+        for image_name in (
+            "front_cover",
+            "back_cover",
+            "media",
+            "other",
+            "any",
+        ):
+            image = getattr(tags.images, image_name, None)
+            if image is not None:
+                data = getattr(image, "data", None)
+                if data:
+                    self.pictures.append(SimpleNamespace(data=data))
+
+
+def read_media_metadata(path):
+    tags = TinyTag.get(path, image=True)
+    if not tags:
+        return None
+    return TinyTagMetadata(tags)
+
+
+MediaMetadataError = TinyTagException
 
 
 def application_base_dir():
@@ -799,12 +834,12 @@ class MediaServices:
                 )
 
         try:
-            audio = MutagenFile(path)
+            audio = read_media_metadata(path)
             duration = getattr(getattr(audio, "info", None), "length", 0)
             return int(duration * 1000) if duration and duration > 0 else None
-        except (MutagenError, OSError, TypeError, ValueError) as exc:
+        except (MediaMetadataError, OSError, TypeError, ValueError) as exc:
             logging.debug(
-                "Mutagen couldn't read video duration for %s: %s",
+                "Tinytag couldn't read video duration for %s: %s",
                 path,
                 exc,
             )
@@ -813,7 +848,7 @@ class MediaServices:
 
     @staticmethod
     def extract_playlist_album_artwork(path):
-        audio = MutagenFile(path, easy=False)
+        audio = read_media_metadata(path)
         if audio is None:
             return None
 
@@ -829,7 +864,7 @@ class MediaServices:
                         pictures.append(candidate)
                     elif key_name == "metadata_block_picture" and isinstance(candidate, str):
                         try:
-                            data = FlacPicture(base64.b64decode(candidate)).data
+                            data = base64.b64decode(candidate, validate=True)
                         except (ValueError, TypeError):
                             continue
                         if data:

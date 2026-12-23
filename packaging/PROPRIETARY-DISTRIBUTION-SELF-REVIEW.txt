@@ -1,0 +1,70 @@
+KielPlay Proprietary Distribution - Technical Self-Review
+
+Review scope
+This is an engineering self-review of the current worktree changes intended to
+remove GPL playback dependencies and prepare a proprietary Windows distribution.
+It is not legal advice, an independent review, confirmation of copyright
+ownership, or release approval.
+
+Publisher-stated distribution intent
+- Proprietary commercial application; All Rights Reserved.
+- Copyright owner supplied by the publisher: Onyekwere Ezekiel.
+- Do not apply the GNU GPL to KielPlay.
+
+Technical findings
+- Mutagen and python-vlc have been removed from the declared application
+  requirements. Tinytag is used for local media metadata.
+- Playback has been moved to Qt Multimedia for local and supported remote media.
+  YouTube continues to use the existing WebView helper.
+- PySide6, Qt Multimedia, and Shiboken are intended to remain separate,
+  replaceable DLL-backed modules. The packager now restricts packaged Qt
+  extension modules to the application's reviewed module set and checks
+  dynamic imports for those modules and Shiboken. A local synthetic-package
+  PE-import check passed for PySide6 6.12.1; the exact release package has
+  not been inspected.
+- The FFmpeg workflow is configured for a shared LGPL build. The build
+  validator rejects --enable-gpl and --enable-nonfree and requires shared
+  libraries. No binary from this updated workflow has yet been obtained and
+  checked; the existing earlier workflow run is not evidence for this change.
+- The MSIX verifier now rejects VLC runtime paths and checks staged FFmpeg
+  runtime/license/notice hashes. It has not been run against a final MSIX.
+- The top-level GPL LICENSE file was removed and proprietary notices were
+  drafted. Qt and dependency notice candidates still require a complete,
+  version-matched inventory and review.
+
+Validation completed
+- Python syntax compilation passed for the changed playback, metadata, and
+  packaging verifier modules after the current edits.
+- Local synthetic-package Qt/Shiboken dynamic-import verification passed for
+  QtCore, QtGui, QtWidgets, QtMultimedia, QtMultimediaWidgets, Shiboken, and
+  the Qt FFmpeg multimedia plugin.
+- Focused playback tests passed (8 tests); packaging and proprietary-build
+  verifier tests passed (10 tests plus 2 subtests); taskbar and
+  source-candidate tests passed (12 tests).
+- The full Qt home test file is not green: it stopped at
+  `VideoGridScrollTests.test_wheel_scroll_animates_and_accumulates_input`,
+  where the scrollbar value did not reach the animation target. This is
+  outside the playback changes and has not been shown to be a baseline issue.
+- No real LGPL FFmpeg binaries, final MSIX, final package inventory, or final
+  runtime playback evidence is available.
+
+Release blockers
+1. Obtain and inspect the exact output from the updated LGPL FFmpeg build:
+   build configuration, executable output, DLL set/imports, license text,
+   source archive, recipe/toolchain provenance, and notices.
+2. Resolve remaining test and packaging-verifier failures and run focused
+   tests, PowerShell syntax checks, and git diff --check.
+3. Build the actual MSIX on a Windows packaging runner and verify its exact
+   package hash, component inventory, notices, dynamic Qt/FFmpeg DLL imports,
+   and absence of VLC/GPL-enabled binaries.
+4. Perform runtime checks for local playback and supported network sources.
+5. Reconcile all bundled dependency versions and their corresponding complete
+   license and source materials, then obtain qualified legal review before
+   publishing.
+
+Self-review conclusion
+The proprietary transition is in progress, not release-ready. The current
+changes provide useful technical checks and remove declared Mutagen/python-vlc
+dependencies, but do not establish that the final application is legally
+compliant or suitable for publication. Do not publish until every release
+blocker above is closed and the publisher approves the final legal materials.
