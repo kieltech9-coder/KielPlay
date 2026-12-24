@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -790,7 +791,16 @@ class VideoGridScrollTests(unittest.TestCase):
             QAbstractAnimation.State.Running,
         )
         self.assertGreaterEqual(target_value - initial_value, 60)
-        QTest.qWait(view.scroll_animation.duration() + 30)
+        deadline = time.monotonic() + (view.scroll_animation.duration() / 1000.0) + 1.0
+        while (
+            view.scroll_animation.state() == QAbstractAnimation.State.Running
+            and time.monotonic() < deadline
+        ):
+            QTest.qWait(10)
+        self.assertEqual(
+            view.scroll_animation.state(),
+            QAbstractAnimation.State.Stopped,
+        )
         self.assertEqual(view.verticalScrollBar().value(), target_value)
 
     def test_pixel_scroll_delta_uses_the_same_smooth_animation(self):

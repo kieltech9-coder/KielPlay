@@ -23,9 +23,9 @@ Current evidence
 - FFmpeg source workflow 51408205234 completed a real shared LGPL-only build.
   It reports --enable-shared, --disable-static, --enable-version3,
   CONFIG_GPL=0, CONFIG_NONFREE=0, CONFIG_LGPLV3=1, and LGPL version 3 or later.
-- Store submission workflow 51459864634 completed against that exact FFmpeg
+- Store submission workflow 51462661651 completed against that exact FFmpeg
   run. The unsigned package SHA-256 is
-  2c588c8fb77692b15a105dca8248845c5068df01c22f78f3c6e28ec08a6a9ebb.
+  49242e23351315bd422ee1ac663d7460a72d12609fb5b372995b1e5af2a3ee51.
 - The exact package contains 1234 files; 1222 have exact source/build
   reference hashes. The verifier confirmed 9 FFmpeg runtime files, the FFmpeg
   license, 419 FFmpeg notice candidates, and absence of VLC runtime paths.

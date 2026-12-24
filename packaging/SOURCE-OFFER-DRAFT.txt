@@ -7,9 +7,9 @@ binary being distributed.
 
 Current package evidence
 - FFmpeg source workflow: 51408205234
-- Store submission MSIX workflow: 51459864634
-- Validation MSIX SHA-256:
-  2c588c8fb77692b15a105dca8248845c5068df01c22f78f3c6e28ec08a6a9ebb
+- Store submission MSIX workflow: 51462661651
+- Store submission candidate SHA-256:
+  49242e23351315bd422ee1ac663d7460a72d12609fb5b372995b1e5af2a3ee51
 - The package is unsigned and intended for Partner Center upload.
 - The package includes 9 FFmpeg runtime files and 419 FFmpeg notice candidates.
 - VLC/python-vlc is not included.

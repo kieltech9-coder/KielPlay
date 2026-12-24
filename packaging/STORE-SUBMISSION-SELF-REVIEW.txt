@@ -14,10 +14,10 @@ The candidate is not a locally signed installer.
 
 Verified technical evidence
 - FFmpeg source workflow: 51408205234
-- Store submission MSIX workflow: 51459864634
-- Source commit: caa550074970c91be42fb203a1565469856e6187
-- Validation MSIX SHA-256:
-  2c588c8fb77692b15a105dca8248845c5068df01c22f78f3c6e28ec08a6a9ebb
+- Store submission MSIX workflow: 51462661651
+- Source commit: 3f4a35a5d891c9f034fb6f6f2c125f42c80c7d6f
+- Store submission candidate SHA-256:
+  49242e23351315bd422ee1ac663d7460a72d12609fb5b372995b1e5af2a3ee51
 - FFmpeg runtime files verified: 9
 - FFmpeg license verified: 1
 - FFmpeg notice candidates verified: 419

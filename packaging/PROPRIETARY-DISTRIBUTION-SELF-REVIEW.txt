@@ -18,17 +18,18 @@ Technical findings
 - PySide6, Qt Multimedia, and Shiboken are intended to remain separate,
   replaceable DLL-backed modules. The packager now restricts packaged Qt
   extension modules to the application's reviewed module set and checks
-  dynamic imports for those modules and Shiboken. A local synthetic-package
-  PE-import check passed for PySide6 6.12.1; the exact release package has
-  not been inspected.
+  dynamic imports for those modules and Shiboken. Final-package Qt/Shiboken
+  PE-import verification passed in workflow 51462661651 for PySide6 6.12.1,
+  including QtCore, QtGui, QtWidgets, QtNetwork, QtMultimedia,
+  QtMultimediaWidgets, Shiboken, and the Qt FFmpeg multimedia plugin.
 - A real shared LGPL-only FFmpeg build completed successfully in workflow
   51408205234. Its configuration has --enable-shared and --disable-static,
   --enable-version3, CONFIG_GPL=0, CONFIG_NONFREE=0, CONFIG_LGPLV3=1, and
   LGPL version 3 or later. The build validator ran the Windows executables
   through Wine and passed.
-- Final Store submission workflow 51459864634 succeeded against FFmpeg run
+- Final Store submission workflow 51462661651 succeeded against FFmpeg run
   51408205234. Package SHA-256:
-  2c588c8fb77692b15a105dca8248845c5068df01c22f78f3c6e28ec08a6a9ebb.
+  49242e23351315bd422ee1ac663d7460a72d12609fb5b372995b1e5af2a3ee51.
   It contains 1234 files, 1222 with exact source/build-reference hashes.
 - The MSIX verifier rejects VLC runtime paths and verified 9 FFmpeg runtime
   files, the FFmpeg license, and 419 FFmpeg notice candidates against the
@@ -46,15 +47,12 @@ Validation completed
 - Focused playback tests passed (8 tests); packaging and proprietary-build
   verifier tests passed (10 tests plus 2 subtests); taskbar and
   source-candidate tests passed (12 tests).
-- The full Qt home test file is not green: it stopped at
-  `VideoGridScrollTests.test_wheel_scroll_animates_and_accumulates_input`,
-  where the scrollbar value did not reach the animation target. This is
-  outside the playback changes and has not been shown to be a baseline issue.
+- The full local test suite now passes (229 tests, OK), including
+  `VideoGridScrollTests.test_wheel_scroll_animates_and_accumulates_input` after
+  replacing its fixed `duration() + 30` wait with a bounded wait for the
+  animation to stop.
 - The exact final Store submission candidate and package inventory are available
   as GitHub Actions artifacts, but the package is unsigned.
-- A full local test suite passed with the known wheel-scroll timing test
-  excluded: 228 tests and 34 subtests passed. The excluded test failed by one
-  scrollbar unit (71 vs 72), an unrelated UI timing issue.
 - The final validation MSIX was locally reverified for FFmpeg runtime/license/
   notice hashes and Qt/Shiboken dynamic imports. Runtime playback and clean-
   Windows installation tests remain unavailable locally.
