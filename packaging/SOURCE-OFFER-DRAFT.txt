@@ -7,9 +7,10 @@ binary being distributed.
 
 Current package evidence
 - FFmpeg source workflow: 51408205234
-- Store submission MSIX workflow: 51462661651
+- Store submission MSIX workflow: 51509520243
+- Source commit: 805845a0e2123946e47c5d8bcc1fc9f2dac59500
 - Store submission candidate SHA-256:
-  49242e23351315bd422ee1ac663d7460a72d12609fb5b372995b1e5af2a3ee51
+  f92dd60324c09f2d3f78dd61ad390978e4280b8f5926d2f61f6f845e6b97d6bf
 - The package is unsigned and intended for Partner Center upload.
 - The package includes 9 FFmpeg runtime files and 419 FFmpeg notice candidates.
 - VLC/python-vlc is not included.
@@ -44,10 +45,10 @@ submission approval.
 Release conditions
 Before publication, the publisher must:
 1. Select the applicable FFmpeg notices and corresponding source materials.
-2. Reconcile the 12 unmatched package-file inventory entries.
-3. Create and publish the exact complete source archive at a durable URL.
-4. Check the source archive against the exact final MSIX.
-5. Complete the Partner Center listing and publisher submission approval.
+2. Create and publish the exact complete source archive at a durable URL.
+3. Check the source archive against the exact final MSIX.
+4. Complete the Partner Center listing and publisher submission approval.
+   (All 12 unmatched inventory entries from run 51509520243 are reconciled.)
 
 Do not use this draft with a binary until all of those requirements have been
 completed.

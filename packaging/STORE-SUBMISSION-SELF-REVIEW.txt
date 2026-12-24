@@ -14,10 +14,10 @@ The candidate is not a locally signed installer.
 
 Verified technical evidence
 - FFmpeg source workflow: 51408205234
-- Store submission MSIX workflow: 51462661651
-- Source commit: 3f4a35a5d891c9f034fb6f6f2c125f42c80c7d6f
+- Store submission MSIX workflow: 51509520243
+- Source commit: 805845a0e2123946e47c5d8bcc1fc9f2dac59500
 - Store submission candidate SHA-256:
-  49242e23351315bd422ee1ac663d7460a72d12609fb5b372995b1e5af2a3ee51
+  f92dd60324c09f2d3f78dd61ad390978e4280b8f5926d2f61f6f845e6b97d6bf
 - FFmpeg runtime files verified: 9
 - FFmpeg license verified: 1
 - FFmpeg notice candidates verified: 419
@@ -28,14 +28,16 @@ Verified technical evidence
   multimedia plugin
 - Exact package inventory: 1234 files
 - Exact source/build-reference matches: 1222
-- Unmatched package-file entries: 12, requiring provenance review
+- Unmatched package-file entries: 12, reconciled against
+  MSIX-PACKAGE-FILE-INVENTORY.csv (MakeAppx metadata, generated Store logos
+  and inventories, and 5 packaging/ files verified by SHA-256)
 
 Publisher self-review findings
 - The application is intended for proprietary distribution with All Rights
   Reserved.
 - The package identity matches KielTech.KielPlay and the checked-in Partner
   Center publisher identity.
-- The privacy policy URL is:
+- The privacy policy URL is live (HTTP 200 checked 2026-12-24):
   https://kieltech9-coder.github.io/KielPlay/privacy-policy/
 - The support contact is:
   kieltechsupport@gmail.com
@@ -49,8 +51,8 @@ Publisher actions before submission
    pricing, availability, support URL/contact, and release notes.
 3. Confirm the privacy declarations match the current application behavior.
 4. Test the exact uploaded package on clean Windows 10 and 11 systems.
-5. Review the 12 unmatched package-file inventory entries and the overinclusive
-   FFmpeg notice-candidate set.
+5. Review and prune the overinclusive FFmpeg notice-candidate set and
+   complete corresponding-source archive publication.
 6. Complete the publisher's final submission approval.
 
 This is a publisher technical self-review. It is not legal advice or external

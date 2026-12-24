@@ -19,7 +19,7 @@ Technical findings
   replaceable DLL-backed modules. The packager now restricts packaged Qt
   extension modules to the application's reviewed module set and checks
   dynamic imports for those modules and Shiboken. Final-package Qt/Shiboken
-  PE-import verification passed in workflow 51462661651 for PySide6 6.12.1,
+  PE-import verification passed in workflow 51509520243 for PySide6 6.12.1,
   including QtCore, QtGui, QtWidgets, QtNetwork, QtMultimedia,
   QtMultimediaWidgets, Shiboken, and the Qt FFmpeg multimedia plugin.
 - A real shared LGPL-only FFmpeg build completed successfully in workflow
@@ -27,10 +27,14 @@ Technical findings
   --enable-version3, CONFIG_GPL=0, CONFIG_NONFREE=0, CONFIG_LGPLV3=1, and
   LGPL version 3 or later. The build validator ran the Windows executables
   through Wine and passed.
-- Final Store submission workflow 51462661651 succeeded against FFmpeg run
-  51408205234. Package SHA-256:
-  49242e23351315bd422ee1ac663d7460a72d12609fb5b372995b1e5af2a3ee51.
-  It contains 1234 files, 1222 with exact source/build-reference hashes.
+- Final Store submission workflow 51509520243 succeeded against FFmpeg run
+  51408205234 (source commit 805845a0e2123946e47c5d8bcc1fc9f2dac59500).
+  Package SHA-256:
+  f92dd60324c09f2d3f78dd61ad390978e4280b8f5926d2f61f6f845e6b97d6bf.
+  It contains 1234 files, 1222 with exact source/build-reference hashes; the
+  remaining 12 were reconciled against MSIX-PACKAGE-FILE-INVENTORY.csv as
+  MakeAppx metadata, generated Store logos/inventories, and 5 packaging/ files
+  (SHA-256 verified, CRLF-normalized for Node and LGPL-3.0 licenses).
 - The MSIX verifier rejects VLC runtime paths and verified 9 FFmpeg runtime
   files, the FFmpeg license, and 419 FFmpeg notice candidates against the
   exact package.
@@ -60,8 +64,8 @@ Validation completed
 Release blockers
 1. Review and reduce the overinclusive FFmpeg notice-candidate set to the
    applicable final notices and corresponding source materials.
-2. Reconcile the 12 unmatched package-file inventory entries and all bundled
-   dependency versions, source materials, and exact license conditions.
+2. Complete bundled dependency source materials and exact license-condition
+   closure (all 12 unmatched inventory entries are now reconciled).
 3. Perform clean-Windows installation and runtime playback tests for local
    media, supported network media, YouTube/WebView2, downloads, and audio.
 4. Complete Store listing, privacy, age-rating, policy, and submission data.
